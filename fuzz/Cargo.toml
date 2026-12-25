@@ -1,11 +1,11 @@
 [package]
-name = "lockline-fuzz"
+name = "assay-fuzz"
 version = "0.0.0"
 edition = "2024"
 license = "MIT"
 publish = false
 
-# Not a part of the workspace, so nothing here comes along into Lockline.
+# Not a part of the workspace, so nothing here comes along into Assay.
 [workspace]
 
 [package.metadata]
@@ -13,7 +13,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-lockline-engine = { path = "../crates/engine" }
+assay-engine = { path = "../crates/engine" }
 serde_json = "1"
 
 [profile.release]

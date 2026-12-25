@@ -1,8 +1,8 @@
 //! Packages that are on the disk already: `node_modules`, global tools and the caches of the package managers.
 
 use crate::scan::read;
-use lockline_engine::check::Place;
-use lockline_engine::{Ecosystem, Package, version};
+use assay_engine::check::Place;
+use assay_engine::{Ecosystem, Package, version};
 use rayon::prelude::*;
 use serde::Deserialize;
 use std::collections::HashSet;

@@ -2,8 +2,8 @@
 //! the list was made. `fetch` gets both.
 
 use crate::scan::Scan;
-use lockline_engine::Ecosystem;
-use lockline_engine::advisory::Advisory;
+use assay_engine::Ecosystem;
+use assay_engine::advisory::Advisory;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, File};
@@ -101,14 +101,14 @@ impl Data {
 }
 
 pub fn folder() -> Result<PathBuf, String> {
-    if let Some(folder) = std::env::var_os("LOCKLINE_DATA") {
+    if let Some(folder) = std::env::var_os("ASSAY_DATA") {
         return Ok(folder.into());
     }
     let home = std::env::home_dir().ok_or("I cannot find your home folder")?;
     Ok(match std::env::var_os("XDG_CACHE_HOME") {
-        Some(cache) => PathBuf::from(cache).join("lockline"),
-        None if cfg!(target_os = "macos") => home.join("Library/Caches/lockline"),
-        None => home.join(".cache/lockline"),
+        Some(cache) => PathBuf::from(cache).join("assay"),
+        None if cfg!(target_os = "macos") => home.join("Library/Caches/assay"),
+        None => home.join(".cache/assay"),
     })
 }
 
@@ -159,7 +159,7 @@ pub fn load(scan: &Scan, offline: bool) -> Result<Data, String> {
     let asked = state(&folder).asked;
     if asked == 0 || Ecosystem::ALL.iter().any(|one| !list(&folder, *one).exists()) {
         if offline {
-            return Err("There are no advisories here yet. Run lockline update once".into());
+            return Err("There are no advisories here yet. Run assay update once".into());
         }
         update()?;
     } else if !offline && now().saturating_sub(asked) >= DAY {
@@ -168,7 +168,7 @@ pub fn load(scan: &Scan, offline: bool) -> Result<Data, String> {
             eprintln!("{error}");
         }
     }
-    let wrong = |error: io::Error| format!("I cannot read the advisories: {error}. Try lockline update");
+    let wrong = |error: io::Error| format!("I cannot read the advisories: {error}. Try assay update");
     let used: HashSet<String> =
         serde_json::from_slice(&fs::read(folder.join("used.json")).map_err(wrong)?).unwrap_or_default();
     let names = scan.names();
@@ -184,7 +184,7 @@ pub fn load(scan: &Scan, offline: bool) -> Result<Data, String> {
                 continue;
             }
             let mut about: Vec<Advisory> = serde_json::from_str(rest)
-                .map_err(|error| format!("The advisories are damaged: {error}. Try lockline update"))?;
+                .map_err(|error| format!("The advisories are damaged: {error}. Try assay update"))?;
             about.retain(|advisory| !changes.contains_key(&advisory.id));
             advisories.insert((ecosystem, name.to_string()), about);
         }

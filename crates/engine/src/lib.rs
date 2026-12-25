@@ -1,4 +1,4 @@
-//! The engine of Lockline. It works on text and lists that somebody hands it: no disk, no network, no clock.
+//! The engine of Assay. It works on text and lists that somebody hands it: no disk, no network, no clock.
 //! The local app and the service use the same engine, so they give the same answer.
 
 pub mod advisory;

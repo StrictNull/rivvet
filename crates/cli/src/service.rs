@@ -1,4 +1,4 @@
-//! Starts `lockline watch` when somebody signs in: with launchd on a Mac, and with systemd on Linux. It belongs to the
+//! Starts `assay watch` when somebody signs in: with launchd on a Mac, and with systemd on Linux. It belongs to the
 //! user, so it needs no administrator, and it can read no more than the user can.
 
 use crate::data;
@@ -6,13 +6,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const NAME: &str = "dev.strictnull.lockline";
+const NAME: &str = "dev.strictnull.assay";
 
 fn file(home: &Path) -> PathBuf {
     if cfg!(target_os = "macos") {
         home.join(format!("Library/LaunchAgents/{NAME}.plist"))
     } else {
-        home.join(".config/systemd/user/lockline.service")
+        home.join(".config/systemd/user/assay.service")
     }
 }
 
@@ -42,10 +42,10 @@ pub fn on(home: &Path) -> Result<(), String> {
     }
     fs::write(&file, text).map_err(wrong)?;
     start(&file)?;
-    println!("Lockline watches from now on, and starts again when you sign in");
+    println!("Assay watches from now on, and starts again when you sign in");
     println!("  It runs {program}. If you move that file, turn this on again");
     println!("  The setting is in {}", file.display());
-    println!("  Turn it off with lockline watch off");
+    println!("  Turn it off with assay watch off");
     Ok(())
 }
 
@@ -57,7 +57,7 @@ pub fn off(home: &Path) -> Result<(), String> {
     let stopped = stop();
     fs::remove_file(file(home)).map_err(|error| format!("I cannot remove the setting: {error}"))?;
     stopped?;
-    println!("Lockline does not watch any more");
+    println!("Assay does not watch any more");
     Ok(())
 }
 
@@ -69,7 +69,7 @@ fn start(file: &Path) -> Result<(), String> {
         )
     } else {
         run("systemctl", &["--user", "daemon-reload"])?;
-        run("systemctl", &["--user", "enable", "--now", "lockline.service"])
+        run("systemctl", &["--user", "enable", "--now", "assay.service"])
     }
 }
 
@@ -77,7 +77,7 @@ fn stop() -> Result<(), String> {
     if cfg!(target_os = "macos") {
         run("/bin/launchctl", &["bootout", &format!("{}/{NAME}", domain()?)])
     } else {
-        run("systemctl", &["--user", "disable", "--now", "lockline.service"])
+        run("systemctl", &["--user", "disable", "--now", "assay.service"])
     }
 }
 
@@ -132,7 +132,7 @@ fn systemd(program: &str) -> Result<String, String> {
     let program = program.replace('%', "%%").replace('$', "$$");
     Ok(format!(
         r#"[Unit]
-Description=Lockline tells you when a package you have becomes a risk
+Description=Assay tells you when a package you have becomes a risk
 
 [Service]
 ExecStart="{program}" watch --notify
@@ -159,7 +159,7 @@ mod tests {
         // The system's own check of the file.
         #[cfg(target_os = "macos")]
         {
-            let file = std::env::temp_dir().join(format!("lockline-{}.plist", std::process::id()));
+            let file = std::env::temp_dir().join(format!("assay-{}.plist", std::process::id()));
             fs::write(&file, &text).unwrap();
             let checked = run("/usr/bin/plutil", &["-lint", file.to_str().unwrap()]);
             fs::remove_file(&file).unwrap();

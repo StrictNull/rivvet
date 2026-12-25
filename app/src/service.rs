@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 pub fn turn_on() -> Result<(), String> {
     let program = std::env::current_exe()
         .map_err(|error| error.to_string())?
-        .with_file_name("lockline");
+        .with_file_name("assay");
     let output = Command::new(program)
         .args(["watch", "on"])
         .stdin(Stdio::null())
@@ -26,7 +26,7 @@ pub fn turn_on() -> Result<(), String> {
 pub const AT_SIGN_IN: &str = "--at-sign-in";
 
 fn file() -> PathBuf {
-    home().join("Library/LaunchAgents/dev.strictnull.lockline.app.plist")
+    home().join("Library/LaunchAgents/dev.strictnull.assay.app.plist")
 }
 
 pub fn opens_at_sign_in() -> bool {
@@ -50,7 +50,7 @@ fn agent(program: &str) -> String {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>Label</key><string>dev.strictnull.lockline.app</string>
+	<key>Label</key><string>dev.strictnull.assay.app</string>
 	<key>ProgramArguments</key><array><string>{program}</string><string>{AT_SIGN_IN}</string></array>
 	<key>RunAtLoad</key><true/>
 	<key>ProcessType</key><string>Interactive</string>

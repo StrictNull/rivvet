@@ -3,6 +3,50 @@
 version = 4
 
 [[package]]
+name = "assay"
+version = "0.1.0"
+dependencies = [
+ "assay-engine",
+ "assay-lists",
+ "flate2",
+ "rayon",
+ "ring",
+ "serde",
+ "serde_json",
+ "ureq",
+ "zip",
+]
+
+[[package]]
+name = "assay-engine"
+version = "0.1.0"
+dependencies = [
+ "semver",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "assay-lists"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "ring",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "assay-wasm"
+version = "0.1.0"
+dependencies = [
+ "assay-engine",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "aws-lc-rs"
 version = "1.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -205,50 +249,6 @@ name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
-
-[[package]]
-name = "lockline"
-version = "0.1.0"
-dependencies = [
- "flate2",
- "lockline-engine",
- "lockline-lists",
- "rayon",
- "ring",
- "serde",
- "serde_json",
- "ureq",
- "zip",
-]
-
-[[package]]
-name = "lockline-engine"
-version = "0.1.0"
-dependencies = [
- "semver",
- "serde",
- "serde_json",
- "toml",
-]
-
-[[package]]
-name = "lockline-lists"
-version = "0.1.0"
-dependencies = [
- "flate2",
- "ring",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "lockline-wasm"
-version = "0.1.0"
-dependencies = [
- "lockline-engine",
- "serde",
- "serde_json",
-]
 
 [[package]]
 name = "log"

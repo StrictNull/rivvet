@@ -1,7 +1,7 @@
 //! How far a look at everything has come. The desktop app shows it while somebody waits.
 
 use crate::data;
-use lockline_engine::shown::Progress;
+use assay_engine::shown::Progress;
 use std::fs;
 use std::io::{self, Read, Write};
 use std::sync::Mutex;

@@ -53,12 +53,12 @@ pub fn install(at_sign_in: bool, picks: async_channel::Sender<Pick>, cx: &mut Ap
     let menu = Menu::new();
     let at_sign_in = CheckMenuItem::with_id("sign-in", "Open at sign-in", true, at_sign_in, None);
     menu.append_items(&[
-        &MenuItem::with_id("open", "Open Lockline", true, None),
+        &MenuItem::with_id("open", "Open Assay", true, None),
         &MenuItem::with_id("again", "Look again now", true, None),
         &PredefinedMenuItem::separator(),
         &at_sign_in,
         &PredefinedMenuItem::separator(),
-        &MenuItem::with_id("quit", "Quit Lockline", true, None),
+        &MenuItem::with_id("quit", "Quit Assay", true, None),
     ])?;
     let icon = TrayIconBuilder::new()
         .with_icon_templated(Icon::from_rgba(glyph(), SIZE, SIZE)?)
@@ -119,12 +119,12 @@ pub fn show(says: Says, cx: &mut App) {
         return;
     }
     let (title, text) = match says {
-        Says::Scanning => ("Scanning".into(), "Lockline is scanning your computer".into()),
-        Says::Off => (String::new(), "Lockline is off".to_string()),
-        Says::Needs(0) => (String::new(), "Lockline: nothing needs you now".into()),
+        Says::Scanning => ("Scanning".into(), "Assay is scanning your computer".into()),
+        Says::Off => (String::new(), "Assay is off".to_string()),
+        Says::Needs(0) => (String::new(), "Assay: nothing needs you now".into()),
         Says::Needs(number) => (
             number.to_string(),
-            format!("Lockline: {} to look at now", crate::store::count(number, "package")),
+            format!("Assay: {} to look at now", crate::store::count(number, "package")),
         ),
     };
     tray.icon.set_title(Some(title));

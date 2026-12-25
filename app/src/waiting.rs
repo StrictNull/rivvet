@@ -3,10 +3,10 @@
 use crate::look::Look;
 use crate::panel::{Panel, button, icon, spinner};
 use crate::store::{Watch, count};
+use assay_engine::shown::{Progress, Step};
 use gpui::{
     Animation, AnimationExt, AnyElement, Context, Div, Role, Stateful, div, ease_in_out, prelude::*, px, relative,
 };
-use lockline_engine::shown::{Progress, Step};
 use std::time::Duration;
 
 /// After so many seconds without anything new, macOS is probably waiting for an answer.
@@ -37,12 +37,12 @@ impl Panel {
         if !store.is_first_look() {
             let (text, word) = match store.watch {
                 Watch::Old => (
-                    "This app cannot read what it has found. After a restart Lockline scans your computer again, and \
+                    "This app cannot read what it has found. After a restart Assay scans your computer again, and \
                      macOS can ask once more whether it may read your folders.",
                     "Restart",
                 ),
                 _ => (
-                    "Lockline looks for packages with known holes in your projects, and goes on watching in the \
+                    "Assay looks for packages with known holes in your projects, and goes on watching in the \
                      background. macOS can ask whether it may read your folders.",
                     "Turn on",
                 ),
@@ -71,7 +71,9 @@ impl Panel {
                         .rounded(px(8.))
                         .border_1()
                         .border_color(look.line)
-                        .child("Nothing has happened for a while. macOS may be asking you whether Lockline can read a folder"),
+                        .child(
+                            "Nothing has happened for a while. macOS may be asking you whether Assay can read a folder",
+                        ),
                 )
             })
             .child(squares(&progress, look))

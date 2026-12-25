@@ -1,4 +1,4 @@
-//! An advisory with only the fields that Lockline uses, and how to make one from a record in OSV.
+//! An advisory with only the fields that Assay uses, and how to make one from a record in OSV.
 
 use crate::{Ecosystem, severity::Severity, version};
 use semver::Version;

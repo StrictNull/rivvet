@@ -3,8 +3,8 @@
 
 use super::{Change, DAY, State, changes, changes_file, folder, list, now, replace, signed, state};
 use crate::progress::{self, Counted};
-use lockline_engine::Ecosystem;
-use lockline_engine::advisory::Advisory;
+use assay_engine::Ecosystem;
+use assay_engine::advisory::Advisory;
 use rayon::prelude::*;
 use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
@@ -34,7 +34,7 @@ impl Web {
     fn new() -> Web {
         let config = ureq::Agent::config_builder()
             .https_only(true)
-            .user_agent("lockline")
+            .user_agent("assay")
             .timeout_connect(Some(Duration::from_secs(20)));
         Web(config.build().into())
     }

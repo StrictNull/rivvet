@@ -2,17 +2,17 @@ use crate::Assets;
 use crate::look::{Choices, Look, Strength, Theme};
 use crate::panel::{HIGH, Panel, WIDE};
 use crate::store::{Store, Watch, address, now};
+use assay_engine::check::{Level, Place};
+use assay_engine::severity::Severity;
+use assay_engine::shown::{FORMAT, Item, Progress, Shown, Step};
+use assay_engine::{Ecosystem, Package};
 use gpui::{AppContext, HeadlessAppContext, Rgba, WindowAppearance, black, size, transparent_black, white};
-use lockline_engine::check::{Level, Place};
-use lockline_engine::severity::Severity;
-use lockline_engine::shown::{FORMAT, Item, Progress, Shown, Step};
-use lockline_engine::{Ecosystem, Package};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 fn folder(name: &str) -> PathBuf {
-    let folder = std::env::temp_dir().join(format!("lockline-app-{name}-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("assay-app-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).unwrap();
     folder
@@ -99,15 +99,15 @@ fn a_task_has_nothing_from_the_advisory() {
     assert_eq!(address("../x?y"), None);
 }
 
-/// Draws the panel. With LOCKLINE_PICTURES it saves what it drew, and LOCKLINE_DATA can give it a real report.
+/// Draws the panel. With ASSAY_PICTURES it saves what it drew, and ASSAY_DATA can give it a real report.
 #[cfg(target_os = "macos")]
 #[test]
 fn draws() {
-    let data = match std::env::var_os("LOCKLINE_DATA") {
+    let data = match std::env::var_os("ASSAY_DATA") {
         Some(folder) => PathBuf::from(folder),
         None => {
             store("draws", vec![item("web", "1.0.0", "/a", Level::ActNow, "GHSA-1")]);
-            std::env::temp_dir().join(format!("lockline-app-draws-{}", std::process::id()))
+            std::env::temp_dir().join(format!("assay-app-draws-{}", std::process::id()))
         }
     };
     let text = Arc::new(gpui_platform_apple::AppleTextSystem::new());
@@ -134,7 +134,7 @@ fn draws() {
                     .pixels()
                     .any(|pixel| pixel != picture.get_pixel(0, picture.height() / 2))
             );
-            if let Some(folder) = std::env::var_os("LOCKLINE_PICTURES") {
+            if let Some(folder) = std::env::var_os("ASSAY_PICTURES") {
                 picture
                     .save(PathBuf::from(folder).join(format!("{name}-{open}.png")))
                     .unwrap();
@@ -261,7 +261,7 @@ fn shows_that_it_scans() {
             })
             .unwrap();
         let picture = cx.capture_screenshot(window.into()).unwrap();
-        if let Some(folder) = std::env::var_os("LOCKLINE_PICTURES") {
+        if let Some(folder) = std::env::var_os("ASSAY_PICTURES") {
             picture.save(PathBuf::from(folder).join(format!("{name}.png"))).unwrap();
         }
     };

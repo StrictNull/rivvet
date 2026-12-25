@@ -1,7 +1,7 @@
-//! Makes the signed lists that Lockline reads. It is for whoever serves them, and not a part of Lockline.
+//! Makes the signed lists that Assay reads. It is for whoever serves them, and not a part of Assay.
 
+use assay_lists::{INDEX, Index, List, hex};
 use flate2::{Compression, write::GzEncoder};
-use lockline_lists::{INDEX, Index, List, hex};
 use ring::rand::SystemRandom;
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use std::fs::{self, OpenOptions};
@@ -11,10 +11,10 @@ use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const HELP: &str = "\
-lockline-lists key <file>                   makes a new key, and shows the public part
-lockline-lists make <data> <out> <key>      signs the lists that lockline update put in <data>
+assay-lists key <file>                   makes a new key, and shows the public part
+assay-lists make <data> <out> <key>      signs the lists that assay update put in <data>
 
-Keep the key secret. Who has it can hide holes from everybody who uses Lockline.";
+Keep the key secret. Who has it can hide holes from everybody who uses Assay.";
 
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();

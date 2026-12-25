@@ -1,7 +1,7 @@
 //! Colours from StrictNull's Trueline design, in light and dark, solid and as glass.
 
+use assay_engine::check::Level;
 use gpui::{App, Hsla, Window, WindowAppearance, WindowBackgroundAppearance, black, rgb, white};
-use lockline_engine::check::Level;
 use serde::{Deserialize, Serialize};
 
 /// What somebody has chosen for the look of the panel.

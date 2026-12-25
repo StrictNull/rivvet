@@ -1,6 +1,6 @@
 //! Compares what we say is only for development with the marks that npm writes itself:
 //! cargo run --example compare_npm -- path/to/package-lock.json
-use lockline_engine::lock::{Kind, read};
+use assay_engine::lock::{Kind, read};
 
 fn main() {
     for path in std::env::args().skip(1) {

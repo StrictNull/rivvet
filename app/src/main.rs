@@ -1,4 +1,4 @@
-//! Lockline in the menu bar. It shows what `lockline watch` has found, and never opens a project itself.
+//! Assay in the menu bar. It shows what `assay watch` has found, and never opens a project itself.
 
 mod glass;
 mod look;
@@ -62,7 +62,7 @@ fn main() -> anyhow::Result<()> {
     // Two icons that say the same would only confuse.
     let single = File::create(folder.join("app.lock"))?;
     if single.try_lock().is_err() {
-        eprintln!("Lockline is in the menu bar already");
+        eprintln!("Assay is in the menu bar already");
         return Ok(());
     }
     // At sign-in only the icon comes. Somebody who opens the app wants to see something.

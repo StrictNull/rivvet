@@ -2,11 +2,11 @@
 
 use crate::data::Data;
 use crate::scan::{Found, Scan};
-use lockline_engine::advisory::Kind;
-use lockline_engine::check::{self, Issue, Level, Update};
-use lockline_engine::severity::Severity;
-use lockline_engine::shown::{self, Item, Shown};
-use lockline_engine::{Ecosystem, Package};
+use assay_engine::advisory::Kind;
+use assay_engine::check::{self, Issue, Level, Update};
+use assay_engine::severity::Severity;
+use assay_engine::shown::{self, Item, Shown};
+use assay_engine::{Ecosystem, Package};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{IsTerminal, Write, stdout};
@@ -215,7 +215,7 @@ impl<'a> Report<'a> {
         out.line(&match self.days_old {
             0 => "  The advisories are from today".to_string(),
             days => format!(
-                "  The advisories are {} old. Get new ones with lockline update",
+                "  The advisories are {} old. Get new ones with assay update",
                 count(days as usize, "day")
             ),
         });
@@ -385,7 +385,7 @@ pub fn why(scan: &Scan, name: &str, home: &Path) {
         out.line(&format!("I did not find {name}"));
         if !scan.unread.is_empty() {
             out.line(&format!(
-                "I could not read {}. lockline says which",
+                "I could not read {}. assay says which",
                 count(scan.unread.len(), "place")
             ));
         }

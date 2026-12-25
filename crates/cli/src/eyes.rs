@@ -3,7 +3,7 @@
 //! thousands of those that have nothing to do with us.
 
 use crate::scan;
-use lockline_engine::lock::Kind;
+use assay_engine::lock::Kind;
 use std::collections::{BTreeSet, HashMap};
 use std::fs::{self, Metadata};
 use std::path::{Path, PathBuf};
@@ -136,7 +136,7 @@ mod tests {
 
     #[test]
     fn sees_what_changes() {
-        let home = std::env::temp_dir().join(format!("lockline-eyes-{}", std::process::id()));
+        let home = std::env::temp_dir().join(format!("assay-eyes-{}", std::process::id()));
         let _ = fs::remove_dir_all(&home);
         let write = |path: &str, text: &str| {
             let path = home.join(path);

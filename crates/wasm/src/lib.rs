@@ -3,9 +3,9 @@
 //!
 //! The question holds one list of packages, and only the advisories about those: never the whole database.
 
-use lockline_engine::Package;
-use lockline_engine::advisory::Advisory;
-use lockline_engine::check::{self, Issue, Level, Place, Update};
+use assay_engine::Package;
+use assay_engine::advisory::Advisory;
+use assay_engine::check::{self, Issue, Level, Place, Update};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::collections::HashMap;

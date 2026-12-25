@@ -2,8 +2,8 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use lockline_engine::graph::LONGEST_WAY;
-use lockline_engine::lock::{Kind, read};
+use assay_engine::graph::LONGEST_WAY;
+use assay_engine::lock::{Kind, read};
 
 fuzz_target!(|text: &str| {
     let Some(first) = text.chars().next() else { return };

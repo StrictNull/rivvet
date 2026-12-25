@@ -1,6 +1,6 @@
-use lockline_engine::advisory::{Advisory, Kind, Until};
-use lockline_engine::check::{Level, Place, issues, level, updates};
-use lockline_engine::severity::Severity;
+use assay_engine::advisory::{Advisory, Kind, Until};
+use assay_engine::check::{Level, Place, issues, level, updates};
+use assay_engine::severity::Severity;
 use serde_json::{Value, json};
 
 fn osv(id: &str, aliases: Value, severity: &str, events: Value) -> Advisory {

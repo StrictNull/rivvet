@@ -1,9 +1,9 @@
 //! Finds the packages: in lock files, in `node_modules`, among global tools and in caches.
 
 use crate::{installed, progress};
-use lockline_engine::check::{Issue, Place};
-use lockline_engine::lock::{self, Kind};
-use lockline_engine::{Ecosystem, Package};
+use assay_engine::check::{Issue, Place};
+use assay_engine::lock::{self, Kind};
+use assay_engine::{Ecosystem, Package};
 use rayon::prelude::*;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;

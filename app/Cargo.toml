@@ -3,12 +3,12 @@
 [workspace]
 
 [package]
-name = "lockline-app"
-description = "Lockline in the menu bar"
+name = "assay-app"
+description = "Assay in the menu bar"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/StrictNull/lockline"
+repository = "https://github.com/StrictNull/assay"
 publish = false
 
 [dependencies]
@@ -16,7 +16,7 @@ anyhow = "1"
 async-channel = "2"
 gpui = { version = "0.3", default-features = false, features = ["font-kit"] }
 gpui_platform = { version = "0.3", default-features = false, features = ["font-kit", "runtime_shaders"] }
-lockline-engine = { path = "../crates/engine" }
+assay-engine = { path = "../crates/engine" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tray-icon = { version = "0.28", default-features = false }
