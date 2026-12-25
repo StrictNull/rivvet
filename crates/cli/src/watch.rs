@@ -3,13 +3,13 @@
 
 use crate::eyes::Eyes;
 use crate::report::{self, Alert, Report, Told, count};
-use crate::{Options, data, scan};
+use crate::{Options, data, progress, scan};
 use lockline_engine::Ecosystem;
-use lockline_engine::shown::{self, Shown};
+use lockline_engine::shown::{self, Shown, Step};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashSet};
-use std::fs::{self, File, TryLockError};
-use std::io;
+use std::fs::{self, File, OpenOptions, TryLockError};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -65,7 +65,7 @@ fn read_shown() -> Result<Option<Shown>, String> {
 
 fn save(name: &str, what: &impl Serialize) -> Result<(), String> {
     let text = serde_json::to_vec(what).map_err(|error| error.to_string())?;
-    data::replace(&data::folder()?.join(name), |file| io::Write::write_all(file, &text))
+    data::replace(&data::folder()?.join(name), |file| file.write_all(&text))
         .map_err(|error| format!("I cannot save {name}: {error}"))
 }
 
@@ -81,7 +81,10 @@ fn memory() -> Result<Memory, String> {
 /// Held by the one who watches, for as long as it lives.
 fn place() -> Result<File, String> {
     let folder = data::folder()?;
-    let open = data::make_private(&folder).and_then(|()| File::create(folder.join("watch.lock")));
+    // Without emptying it: `watch status` opens it too, and it belongs to the one who watches.
+    let mut options = OpenOptions::new();
+    options.write(true).create(true).truncate(false);
+    let open = data::make_private(&folder).and_then(|()| options.open(folder.join("watch.lock")));
     open.map_err(|error| format!("I cannot write in {}: {error}", folder.display()))
 }
 
@@ -90,6 +93,8 @@ pub fn watch(home: &Path, options: &Options) -> Result<(), String> {
     if place.try_lock().is_err() {
         return Err("Lockline watches already. See lockline watch status".into());
     }
+    // The app reads this to see whether the two understand each other.
+    let _ = place.set_len(0).and_then(|()| write!(&place, "{}", shown::FORMAT));
     let mut eyes = Eyes::open(home);
     let (folders, files) = eyes.count();
     println!("Watching {folders} folders and {files} files. Stop with Ctrl+C");
@@ -175,6 +180,12 @@ fn run(words: &[PathBuf], options: &Options) -> Result<(), String> {
 /// One scan of what has changed, or of everything, and the alerts from it.
 pub fn round(home: &Path, folders: &[&str], options: &Options) -> Result<(), String> {
     let mut memory = memory()?;
+    let _showing = if options.full || memory.full == 0 {
+        Some(progress::show()?)
+    } else {
+        None
+    };
+    progress::change(|progress| progress.step = Step::Lists);
     // Without a network we still compare with what we have, and say what was wrong at the end.
     let updated = if options.news && !options.offline {
         data::update()
@@ -185,6 +196,7 @@ pub fn round(home: &Path, folders: &[&str], options: &Options) -> Result<(), Str
     let news = data::news()?;
     let full = options.full || memory.full == 0 || news.since(memory.news, &memory.names);
     memory.looked = data::now();
+    progress::change(|progress| progress.step = Step::Projects);
     if full || !folders.is_empty() {
         let folders: Vec<&Path> = folders.iter().map(Path::new).collect();
         let mut scan = if full {
@@ -197,6 +209,7 @@ pub fn round(home: &Path, folders: &[&str], options: &Options) -> Result<(), Str
         };
         scan.mark_withdrawn(home);
         let media = scan::media(home);
+        progress::change(|progress| progress.step = Step::Compare);
         let data = data::load(&scan, options.offline || memory.full != 0)?;
         let answers = report::answers(&scan, &data);
         let report = Report::new(&scan, &answers, data.days_old);

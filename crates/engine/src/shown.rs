@@ -31,6 +31,50 @@ pub struct Shown {
     pub closed: Vec<(PathBuf, String)>,
 }
 
+/// How far a look at everything has come.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Step {
+    #[default]
+    Start,
+    /// Fetching and reading the advisories.
+    Lists,
+    /// Looking for projects and packages.
+    Projects,
+    Compare,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Progress {
+    pub step: Step,
+    /// How much of the lists has been fetched.
+    pub bytes: u64,
+    /// How large the lists are, as far as we know.
+    pub size: u64,
+    pub advisories: usize,
+    /// How many folders somebody has looked in.
+    pub folders: usize,
+    pub projects: BTreeSet<PathBuf>,
+    pub packages: usize,
+    /// For how many seconds nothing has happened.
+    pub still: u64,
+}
+
+impl Progress {
+    pub const fn new() -> Progress {
+        Progress {
+            step: Step::Start,
+            bytes: 0,
+            size: 0,
+            advisories: 0,
+            folders: 0,
+            projects: BTreeSet::new(),
+            packages: 0,
+            still: 0,
+        }
+    }
+}
+
 /// A package version in one place, with something against it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Item {

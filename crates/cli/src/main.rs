@@ -1,6 +1,7 @@
 mod data;
 mod eyes;
 mod installed;
+mod progress;
 mod report;
 mod scan;
 mod service;

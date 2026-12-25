@@ -1,6 +1,6 @@
 //! Finds the packages: in lock files, in `node_modules`, among global tools and in caches.
 
-use crate::installed;
+use crate::{installed, progress};
 use lockline_engine::check::{Issue, Place};
 use lockline_engine::lock::{self, Kind};
 use lockline_engine::{Ecosystem, Package};
@@ -116,6 +116,7 @@ fn without(path: &Path, skip: &[PathBuf]) -> Scan {
             }
         };
         scan.projects += 1;
+        progress::change(|progress| progress.packages += graph.packages.len());
         scan.folders.insert(folder_of(path).to_path_buf());
         scan.unknown.extend(graph.unknown.iter().cloned());
         let (dev, ways) = (graph.dev_only(), graph.ways());
@@ -251,6 +252,7 @@ struct Tree {
 
 impl Tree {
     fn of(folder: &Path, skip: &[PathBuf]) -> Tree {
+        progress::change(|progress| progress.folders += 1);
         let mut tree = Tree::default();
         let entries = match fs::read_dir(folder) {
             Ok(entries) => entries,
@@ -273,6 +275,9 @@ impl Tree {
                 }
             } else if kind.is_file() {
                 if let Some(kind) = Kind::of(name) {
+                    progress::change(|progress| {
+                        progress.projects.insert(folder.to_path_buf());
+                    });
                     tree.locks.push((entry.path(), kind));
                 } else if name == "package.json" || name == "Cargo.toml" {
                     tree.manifests.push(entry.path());

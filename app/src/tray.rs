@@ -1,5 +1,6 @@
 //! The icon in the menu bar: a padlock whose body is three lines of a lock file.
 
+use crate::store::Store;
 use gpui::{App, Bounds, DisplayId, Global, Pixels, Point, point, px, size};
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -15,7 +16,7 @@ pub enum Pick {
 pub struct Tray {
     icon: TrayIcon,
     at_sign_in: CheckMenuItem,
-    shown: Option<usize>,
+    shown: Option<Says>,
 }
 
 impl Global for Tray {}
@@ -91,23 +92,44 @@ pub fn install(at_sign_in: bool, picks: async_channel::Sender<Pick>, cx: &mut Ap
     Ok(())
 }
 
-/// The number of packages that need somebody now stands beside the icon. Without any, the icon is alone.
-pub fn show(needs_now: usize, cx: &mut App) {
+/// What stands beside the icon.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Says {
+    /// It takes the first look, and there is nothing to show yet.
+    Scanning,
+    /// It shows nothing until somebody does something.
+    Off,
+    /// The number of packages that need somebody now. Without any, the icon is alone.
+    Needs(usize),
+}
+
+impl Says {
+    pub fn of(store: &Store) -> Says {
+        match store.shown {
+            _ if store.is_first_look() => Says::Scanning,
+            None => Says::Off,
+            Some(_) => Says::Needs(store.needs_now()),
+        }
+    }
+}
+
+pub fn show(says: Says, cx: &mut App) {
     let Some(tray) = cx.try_global::<Tray>() else { return };
-    if tray.shown == Some(needs_now) {
+    if tray.shown == Some(says) {
         return;
     }
-    tray.icon.set_title(Some(if needs_now > 0 {
-        needs_now.to_string()
-    } else {
-        String::new()
-    }));
-    let text = match needs_now {
-        0 => "Lockline: nothing needs you now".to_string(),
-        number => format!("Lockline: {} to look at now", crate::store::count(number, "package")),
+    let (title, text) = match says {
+        Says::Scanning => ("Scanning".into(), "Lockline is scanning your computer".into()),
+        Says::Off => (String::new(), "Lockline is off".to_string()),
+        Says::Needs(0) => (String::new(), "Lockline: nothing needs you now".into()),
+        Says::Needs(number) => (
+            number.to_string(),
+            format!("Lockline: {} to look at now", crate::store::count(number, "package")),
+        ),
     };
+    tray.icon.set_title(Some(title));
     let _ = tray.icon.set_tooltip(Some(text));
-    cx.global_mut::<Tray>().shown = Some(needs_now);
+    cx.global_mut::<Tray>().shown = Some(says);
 }
 
 pub fn set_at_sign_in(on: bool, cx: &App) {

@@ -1,9 +1,15 @@
-//! What macOS has to do for the glass, and GPUI does not.
+//! What we ask macOS, because GPUI does not: about glass and motion.
 
 /// "Reduce transparency" in the accessibility settings of macOS.
 #[cfg(target_os = "macos")]
 pub fn is_unwanted() -> bool {
     objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceTransparency()
+}
+
+/// "Reduce motion" in the accessibility settings of macOS.
+#[cfg(target_os = "macos")]
+pub fn is_still() -> bool {
+    objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
 }
 
 /// The blur fills the whole window, also outside the round corners of the panel.
@@ -28,6 +34,11 @@ pub fn round_corners() {
 
 #[cfg(not(target_os = "macos"))]
 pub fn is_unwanted() -> bool {
+    false
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn is_still() -> bool {
     false
 }
 

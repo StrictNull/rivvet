@@ -3,7 +3,7 @@
 use crate::look::Choices;
 use lockline_engine::Ecosystem;
 use lockline_engine::check::Level;
-use lockline_engine::shown::{self, Item, Shown};
+use lockline_engine::shown::{self, Item, Progress, Shown};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, TryLockError};
@@ -39,6 +39,8 @@ pub enum Watch {
     Off,
     /// It has started, but has nothing to show yet.
     Starting,
+    /// It is from another version of Lockline, and writes nothing that this app can read.
+    Old,
 }
 
 pub struct Store {
@@ -50,6 +52,11 @@ pub struct Store {
     read: Option<SystemTime>,
     pub shown: Option<Shown>,
     pub watch: Watch,
+    /// How far a look at everything has come, while there is one.
+    pub progress: Option<Progress>,
+    /// When somebody asked for the program to start.
+    turned_on: Option<u64>,
+    pub problem: Option<String>,
     aside: BTreeSet<Aside>,
     /// When somebody asked for a new look.
     asked: Option<u64>,
@@ -182,12 +189,16 @@ impl Store {
             read: None,
             shown: None,
             watch: Watch::Off,
+            progress: None,
+            turned_on: None,
+            problem: None,
             aside: read(kept.join("aside.json")),
             kept,
             asked: None,
         };
         store.refresh();
         store.check_watch();
+        store.check_progress();
         store
     }
 
@@ -216,12 +227,55 @@ impl Store {
         let before = self.watch;
         let held = File::open(self.folder.join("watch.lock"))
             .is_ok_and(|file| matches!(file.try_lock_shared(), Err(TryLockError::WouldBlock)));
+        // It writes the version of its reports there. A moment after the start it has not done so yet.
+        let place = self.folder.join("watch.lock");
+        let same = fs::read_to_string(&place).is_ok_and(|text| text.trim() == shown::FORMAT.to_string());
+        let old = !same && age(&place).is_none_or(|age| age > 3);
         self.watch = match held {
+            true if old => Watch::Old,
             true if self.shown.is_none() => Watch::Starting,
             true => Watch::On,
             false => Watch::Off,
         };
+        if matches!(self.watch, Watch::Starting | Watch::On) {
+            self.turned_on = None;
+        }
         before != self.watch
+    }
+
+    /// Says whether something has happened. A file that nobody has touched for a while is from a look that was stopped.
+    pub fn check_progress(&mut self) -> bool {
+        let file = self.folder.join("progress.json");
+        let new = age(&file)
+            .filter(|age| *age < 5)
+            .and_then(|_| fs::read(&file).ok())
+            .and_then(|text| serde_json::from_slice(&text).ok());
+        let changed = new != self.progress;
+        self.progress = new;
+        changed
+    }
+
+    pub fn turning_on(&mut self) {
+        self.turned_on = Some(now());
+        self.problem = None;
+    }
+
+    pub fn turned_on(&mut self, problem: Option<String>) {
+        if problem.is_some() {
+            self.turned_on = None;
+        }
+        self.problem = problem;
+        self.check_watch();
+    }
+
+    /// Whether somebody has turned it on, and it has not come up yet.
+    pub fn turns_on(&self) -> bool {
+        self.turned_on.is_some_and(|time| now().saturating_sub(time) < 30)
+    }
+
+    /// Whether there is nothing to show yet, but there will be.
+    pub fn is_first_look(&self) -> bool {
+        self.shown.is_none() && (self.turns_on() || self.watch == Watch::Starting)
     }
 
     pub fn ask(&mut self) -> io::Result<()> {
@@ -232,7 +286,7 @@ impl Store {
 
     /// Whether we wait for a new look. After five minutes something is wrong, and waiting does not help.
     pub fn looks(&self) -> bool {
-        self.asked.is_some_and(|asked| now().saturating_sub(asked) < 300)
+        self.progress.is_some() || self.asked.is_some_and(|asked| now().saturating_sub(asked) < 300)
     }
 
     /// The report is too old to trust.
@@ -314,6 +368,12 @@ impl Store {
         fs::write(file.with_extension("new"), serde_json::to_vec(what)?)?;
         fs::rename(file.with_extension("new"), file)
     }
+}
+
+/// For how many seconds nobody has touched a file.
+fn age(file: &Path) -> Option<u64> {
+    let date = fs::metadata(file).and_then(|metadata| metadata.modified()).ok()?;
+    Some(date.elapsed().unwrap_or_default().as_secs())
 }
 
 pub fn count(number: usize, thing: &str) -> String {

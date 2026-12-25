@@ -75,7 +75,7 @@ impl Panel {
                     )),
                 )
             })
-            .children(self.problem.clone().map(|problem| {
+            .children(self.store.read(cx).problem.clone().map(|problem| {
                 div()
                     .mx(px(12.))
                     .p(px(10.))

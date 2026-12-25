@@ -9,6 +9,7 @@ mod store;
 #[cfg(test)]
 mod tests;
 mod tray;
+mod waiting;
 
 use gpui::{
     ActivationPolicy, App, AppContext, AssetSource, Entity, Global, QuitMode, SharedString, WindowBounds, WindowHandle,
@@ -32,6 +33,8 @@ impl AssetSource for Assets {
             "folder.svg" => include_bytes!("../assets/folder.svg"),
             "back.svg" => include_bytes!("../assets/back.svg"),
             "settings.svg" => include_bytes!("../assets/settings.svg"),
+            "spinner.svg" => include_bytes!("../assets/spinner.svg"),
+            "done.svg" => include_bytes!("../assets/done.svg"),
             "close.svg" => include_bytes!("../assets/close.svg"),
             _ => return Ok(None),
         };
@@ -80,8 +83,8 @@ fn main() -> anyhow::Result<()> {
             eprintln!("I cannot show an icon in the menu bar: {error}");
             return cx.quit();
         }
-        tray::show(store.read(cx).needs_now(), cx);
-        cx.observe(&store, |store, cx| tray::show(store.read(cx).needs_now(), cx))
+        tray::show(tray::Says::of(store.read(cx)), cx);
+        cx.observe(&store, |store, cx| tray::show(tray::Says::of(store.read(cx)), cx))
             .detach();
 
         if !at_sign_in {
@@ -110,7 +113,7 @@ fn main() -> anyhow::Result<()> {
                 cx.background_executor().timer(Duration::from_secs(5)).await;
                 cx.update(|cx| {
                     store.update(cx, |store, cx| {
-                        let new = store.refresh();
+                        let new = store.refresh() | store.check_progress();
                         if new | (turn % 6 == 0 && store.check_watch()) {
                             cx.notify();
                         }
@@ -126,6 +129,7 @@ fn main() -> anyhow::Result<()> {
 
 fn prepare(cx: &mut App) {
     panel::keys(cx);
+    cx.set_reduce_motion(glass::is_still());
     cx.set_global(Opened::default());
     cx.on_window_closed(|cx, _| {
         let opened = cx.global_mut::<Opened>();

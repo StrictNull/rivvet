@@ -5,7 +5,7 @@ use crate::store::{Store, Watch, address, now};
 use gpui::{AppContext, HeadlessAppContext, Rgba, WindowAppearance, black, size, transparent_black, white};
 use lockline_engine::check::{Level, Place};
 use lockline_engine::severity::Severity;
-use lockline_engine::shown::{FORMAT, Item, Shown};
+use lockline_engine::shown::{FORMAT, Item, Progress, Shown, Step};
 use lockline_engine::{Ecosystem, Package};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -213,4 +213,74 @@ fn text_can_be_read_on_glass() {
             }
         }
     }
+}
+
+/// Without a report the panel says what happens, and what to do when nothing does.
+#[cfg(target_os = "macos")]
+#[test]
+fn shows_that_it_scans() {
+    let folder = folder("waits");
+    let open = || Store::open(folder.clone(), folder.clone());
+    let place = folder.join("watch.lock");
+    assert_eq!((open().watch, open().is_first_look()), (Watch::Off, false));
+
+    // Somebody watches, but from a version that does not say which reports it writes.
+    let held = fs::File::create(&place).unwrap();
+    held.lock().unwrap();
+    assert_eq!(open().watch, Watch::Starting);
+    let before = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+    held.set_modified(before).unwrap();
+    assert_eq!((open().watch, open().is_first_look()), (Watch::Old, false));
+
+    std::io::Write::write_all(&mut &held, FORMAT.to_string().as_bytes()).unwrap();
+    held.set_modified(before).unwrap();
+    assert!(open().is_first_look() && open().progress.is_none());
+    let mut progress = Progress {
+        step: Step::Projects,
+        bytes: 41_000_000,
+        advisories: 238_681,
+        folders: 8_412,
+        projects: (0..31).map(|number| PathBuf::from(format!("/{number}"))).collect(),
+        ..Progress::new()
+    };
+    let write = |progress: &Progress| {
+        fs::write(folder.join("progress.json"), serde_json::to_vec(progress).unwrap()).unwrap();
+    };
+    write(&progress);
+    assert_eq!(open().progress.as_ref(), Some(&progress));
+
+    let text = Arc::new(gpui_platform_apple::AppleTextSystem::new());
+    let mut cx = HeadlessAppContext::with_platform(text, Arc::new(Assets), gpui_platform::current_headless_renderer);
+    let mut draw = |name: &str, appearance| {
+        let store = open();
+        let window = cx
+            .open_window(size(WIDE, HIGH), |window, cx| {
+                cx.set_reduce_motion(true);
+                let store = cx.new(|_| store);
+                cx.new(|cx| Panel::new(store, Some(Look::of(appearance, None)), window, cx))
+            })
+            .unwrap();
+        let picture = cx.capture_screenshot(window.into()).unwrap();
+        if let Some(folder) = std::env::var_os("LOCKLINE_PICTURES") {
+            picture.save(PathBuf::from(folder).join(format!("{name}.png"))).unwrap();
+        }
+    };
+    draw("scanning", WindowAppearance::Dark);
+    let fetching = Progress {
+        step: Step::Lists,
+        bytes: 84_000_000,
+        size: 225_000_000,
+        ..Progress::new()
+    };
+    write(&fetching);
+    draw("fetching", WindowAppearance::Dark);
+    progress.still = 9;
+    write(&progress);
+    draw("asks", WindowAppearance::Light);
+    fs::remove_file(folder.join("progress.json")).unwrap();
+    held.set_len(0).unwrap();
+    held.set_modified(before).unwrap();
+    draw("old", WindowAppearance::Dark);
+    drop(held);
+    draw("off", WindowAppearance::Light);
 }

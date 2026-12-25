@@ -2,6 +2,7 @@
 //! whatever package it is about, so nobody can see from outside which packages you have.
 
 use super::{Change, DAY, State, changes, changes_file, folder, list, now, replace, signed, state};
+use crate::progress::{self, Counted};
 use lockline_engine::Ecosystem;
 use lockline_engine::advisory::Advisory;
 use rayon::prelude::*;
@@ -274,10 +275,14 @@ fn whole(web: &Web, folder: &Path, ecosystem: Ecosystem, state: &mut State) -> R
         "Advisories for {name}: fetching {} MB",
         size.unwrap_or_default().div_ceil(1_000_000)
     );
+    progress::change(|progress| progress.size += size.unwrap_or_default());
     let archive = folder.join(format!("{name}.zip.part"));
     let made = (|| {
         let mut file = File::create(&archive)?;
-        let copied = io::copy(&mut answer.body_mut().as_reader().take(LARGEST_LIST), &mut file)?;
+        let copied = io::copy(
+            &mut Counted(answer.body_mut().as_reader().take(LARGEST_LIST)),
+            &mut file,
+        )?;
         if size.is_some_and(|size| size != copied) {
             return Err(io::Error::other("the download stopped halfway"));
         }
@@ -313,6 +318,7 @@ fn convert(archive: &Path, ecosystem: Ecosystem, to: &Path) -> io::Result<(usize
             archive.by_index(index)?.take(LARGEST_RECORD).read_to_end(&mut text)?;
             records.push(text);
         }
+        progress::change(|progress| progress.advisories += end - next);
         next = end;
         let read = |text: &Vec<u8>| {
             let record: Value = serde_json::from_slice(text)?;

@@ -3,8 +3,9 @@
 use crate::look::Look;
 use crate::store::{Group, Store, Watch, address, ago, count, home, name, short};
 use gpui::{
-    AnyElement, App, ClipboardItem, Context, Div, ElementId, Entity, FocusHandle, FontWeight, Hsla, Pixels, Role,
-    SharedString, Stateful, Subscription, Task, Window, actions, div, prelude::*, px, svg, transparent_black,
+    Animation, AnimationExt, AnyElement, App, ClipboardItem, Context, Div, ElementId, Entity, FocusHandle, FontWeight,
+    Hsla, Pixels, Role, SharedString, Stateful, Subscription, Task, Transformation, Window, actions, div, percentage,
+    prelude::*, px, svg, transparent_black,
 };
 use lockline_engine::Ecosystem;
 use lockline_engine::check::Level;
@@ -31,7 +32,6 @@ pub struct Panel {
     project: Option<PathBuf>,
     show_aside: bool,
     copied: Option<Key>,
-    pub problem: Option<String>,
     pub in_settings: bool,
     was_active: bool,
     _parts: Vec<Subscription>,
@@ -54,11 +54,19 @@ impl Panel {
                 }
             }),
         ];
-        // "4 minutes ago" becomes five while somebody looks at it.
+        // Somebody is looking, so what happens has to show at once. "4 minutes ago" also becomes five.
         let clock = cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor().timer(Duration::from_secs(20)).await;
-                if this.update(cx, |_, cx| cx.notify()).is_err() {
+            for turn in 1u64.. {
+                cx.background_executor().timer(Duration::from_millis(500)).await;
+                let looked = this.update(cx, |this: &mut Panel, cx| {
+                    this.store.update(cx, |store, cx| {
+                        let new = store.refresh() | store.check_progress() | (turn % 2 == 0 && store.check_watch());
+                        if new || turn % 40 == 0 {
+                            cx.notify();
+                        }
+                    })
+                });
+                if looked.is_err() {
                     break;
                 }
             }
@@ -71,7 +79,6 @@ impl Panel {
             project: None,
             show_aside: false,
             copied: None,
-            problem: None,
             in_settings: false,
             was_active: false,
             _parts: parts,
@@ -90,16 +97,27 @@ impl Panel {
         let store = self.store.read(cx);
         let needs = store.needs_now();
         let title = match (&store.shown, needs) {
-            (None, _) if store.watch == Watch::Off => "Lockline is off".to_string(),
-            (None, _) => "Taking the first look".into(),
+            (None, _) if store.is_first_look() => "Scanning your computer".to_string(),
+            (None, _) if store.watch == Watch::Old => "Restart Lockline to see your packages".into(),
+            (None, _) => "Lockline is off".into(),
             (_, 0) => "Nothing needs you now".into(),
             (_, 1) => "1 package needs you now".into(),
             (_, number) => format!("{number} packages need you now"),
         };
         let below = match &store.shown {
-            None if store.watch == Watch::Off => "It has not looked at anything yet".to_string(),
-            None => "macOS may be asking you whether Lockline can read your folders".into(),
-            Some(_) if store.looks() => "Looking at everything again".into(),
+            None if store.is_first_look() => {
+                "You can close this. The number in the menu bar tells you when it is done".into()
+            }
+            None if store.watch == Watch::Old => "The part that runs in the background is from another version".into(),
+            None => "It has not looked at anything yet".to_string(),
+            Some(_) if store.looks() => match &store.progress {
+                Some(progress) if !progress.projects.is_empty() => format!(
+                    "Scanning again: {}, {}",
+                    count(progress.folders, "folder"),
+                    count(progress.projects.len(), "project")
+                ),
+                _ => "Scanning again".into(),
+            },
             Some(shown) => {
                 format!(
                     "Looked {}. Advisories from {}",
@@ -108,6 +126,7 @@ impl Panel {
                 )
             }
         };
+        let looks = store.shown.is_some() && store.looks();
         let can_ask = store.watch == Watch::On && !store.looks();
         let words = div().flex_1().min_w_0().child(
             div()
@@ -126,6 +145,16 @@ impl Panel {
             .pt(px(14.))
             .pb(px(12.))
             .child(words.child(div().text_color(look.quiet_text).child(below)))
+            .when(looks, |header| {
+                header.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .size(px(28.))
+                        .child(spinner("looks", look.quiet_text)),
+                )
+            })
             .when(can_ask, |header| {
                 header.child(
                     icon_button("again", "again.svg", "Look at everything again", look)
@@ -222,7 +251,12 @@ impl Panel {
                 .text_color(look.now_text)
         };
         let (off, old, closed) = (
-            store.watch == Watch::Off,
+            match store.watch {
+                _ if store.turns_on() => Some(("Lockline is starting", None)),
+                Watch::Off => Some(("Lockline is not watching, so this can be out of date", Some("Turn on"))),
+                Watch::Old => Some(("Another version of Lockline runs in the background", Some("Restart"))),
+                _ => None,
+            },
             store.is_old(),
             store
                 .shown
@@ -231,13 +265,13 @@ impl Panel {
                 .map(|(path, _)| short(&home(), path))
                 .collect::<Vec<_>>(),
         );
-        if off {
-            let text = "Lockline is not watching, so this can be out of date";
-            let button = button("turn-on", "Turn on", look).on_click(cx.listener(|this, _, _, cx| this.turn_on(cx)));
+        if let Some((text, word)) = off {
+            let button =
+                word.map(|word| button("turn-on", word, look).on_click(cx.listener(|this, _, _, cx| this.turn_on(cx))));
             notices.push(
                 notice()
                     .child(div().flex_1().min_w_0().child(text))
-                    .child(button)
+                    .children(button)
                     .into_any_element(),
             );
         } else if old {
@@ -251,7 +285,7 @@ impl Panel {
             let text = format!("Lockline cannot read {}. Nothing there is watched", closed.join(", "));
             notices.push(notice().child(div().min_w_0().child(text)).into_any_element());
         }
-        if let Some(problem) = &self.problem {
+        if let Some(problem) = &store.problem {
             notices.push(
                 notice()
                     .child(div().min_w_0().child(problem.clone()))
@@ -547,7 +581,7 @@ impl Panel {
         let store = self.store.read(cx);
         let shown = store.shown.as_ref()?;
         let (color, state) = match store.watch {
-            Watch::Off => (look.now, "Not watching"),
+            Watch::Off | Watch::Old => (look.now, "Not watching"),
             _ => (look.good, "Watching"),
         };
         let packages = count(shown.packages, "package");
@@ -576,23 +610,32 @@ impl Panel {
     }
 
     pub fn act(&mut self, cx: &mut Context<Self>, act: impl FnOnce(&mut Store) -> std::io::Result<()>) {
-        self.problem = self.store.update(cx, |store, cx| {
+        self.store.update(cx, |store, cx| {
             let done = act(store);
+            store.problem = done.err().map(|error| format!("I cannot save that: {error}"));
             cx.notify();
-            done.err().map(|error| format!("I cannot save that: {error}"))
         });
-        cx.notify();
     }
 
-    fn turn_on(&mut self, cx: &mut Context<Self>) {
-        self.problem = crate::service::turn_on()
-            .err()
-            .map(|error| format!("I cannot turn it on: {error}"));
-        self.store.update(cx, |store, cx| {
-            store.check_watch();
+    pub fn turn_on(&mut self, cx: &mut Context<Self>) {
+        let store = self.store.clone();
+        store.update(cx, |store, cx| {
+            store.turning_on();
             cx.notify();
         });
-        cx.notify();
+        // It takes a moment, and goes on when the panel closes: macOS can ask something, and then the panel is not in
+        // front any more.
+        cx.spawn(async move |_, cx| {
+            let done = cx
+                .background_executor()
+                .spawn(async { crate::service::turn_on() })
+                .await;
+            store.update(cx, |store, cx| {
+                store.turned_on(done.err().map(|error| format!("I cannot turn it on: {error}")));
+                cx.notify();
+            });
+        })
+        .detach();
     }
 }
 
@@ -632,6 +675,9 @@ impl Render for Panel {
             .font_family(".SystemUIFont")
             .map(|panel| match self.in_settings {
                 true => panel.child(self.settings(&look, cx)),
+                false if self.store.read(cx).shown.is_none() => {
+                    panel.child(self.header(&look, cx)).child(self.waiting(&look, cx))
+                }
                 false => panel
                     .child(self.header(&look, cx))
                     .children(self.projects(&look, cx))
@@ -662,8 +708,21 @@ impl Render for Tip {
     }
 }
 
-fn icon(name: &'static str, color: Hsla) -> impl IntoElement {
+pub fn icon(name: &'static str, color: Hsla) -> impl IntoElement {
     svg().path(name).size(px(14.)).flex_none().text_color(color)
+}
+
+/// Goes round for as long as something happens.
+pub fn spinner(id: &'static str, color: Hsla) -> impl IntoElement {
+    let turn = Animation::new(Duration::from_millis(900)).repeat().with_max_fps(30.);
+    svg()
+        .path("spinner.svg")
+        .size(px(14.))
+        .flex_none()
+        .text_color(color)
+        .with_animation(id, turn, |svg, part| {
+            svg.with_transformation(Transformation::rotate(percentage(part)))
+        })
 }
 
 /// Anything that somebody can press, with the mouse or the keyboard.
@@ -715,7 +774,7 @@ fn quiet_button(id: impl Into<ElementId>, text: &'static str, look: &Look) -> St
         .child(text)
 }
 
-fn button(id: impl Into<ElementId>, text: &'static str, look: &Look) -> Stateful<Div> {
+pub fn button(id: impl Into<ElementId>, text: &'static str, look: &Look) -> Stateful<Div> {
     let look = *look;
     div()
         .id(id)
