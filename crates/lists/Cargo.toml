@@ -1,0 +1,18 @@
+[package]
+name = "lockline-lists"
+description = "The signed lists of advisories that Lockline reads: how they look, how to make them, and how to check them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# All three are in Lockline already, through the parts that speak HTTPS and read archives.
+[dependencies]
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+ring = "0.17"
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

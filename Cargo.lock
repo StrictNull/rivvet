@@ -210,8 +210,11 @@ checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 name = "lockline"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "lockline-engine",
+ "lockline-lists",
  "rayon",
+ "ring",
  "serde",
  "serde_json",
  "ureq",
@@ -226,6 +229,16 @@ dependencies = [
  "serde",
  "serde_json",
  "toml",
+]
+
+[[package]]
+name = "lockline-lists"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "ring",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

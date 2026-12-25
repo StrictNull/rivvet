@@ -9,11 +9,17 @@ publish.workspace = true
 
 [dependencies]
 lockline-engine.workspace = true
+lockline-lists.workspace = true
 rayon = "1"
 serde.workspace = true
 serde_json.workspace = true
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 zip = { version = "8", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+# To make signed lists in the tests.
+[dev-dependencies]
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+ring = "0.17"
 
 [lints]
 workspace = true

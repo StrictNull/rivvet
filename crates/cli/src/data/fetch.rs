@@ -1,7 +1,7 @@
 //! Gets the advisories from OSV, and the holes that attackers use from CISA. We take full lists and every change,
 //! whatever package it is about, so nobody can see from outside which packages you have.
 
-use super::{Change, DAY, State, changes, changes_file, folder, list, now, replace, state};
+use super::{Change, DAY, State, changes, changes_file, folder, list, now, replace, signed, state};
 use lockline_engine::Ecosystem;
 use lockline_engine::advisory::Advisory;
 use rayon::prelude::*;
@@ -78,7 +78,22 @@ pub fn update() -> Result<(), String> {
     let mut state = state(&folder);
     let web = Web::new();
     state.news.number += 1;
-    used(&web, &folder, &mut state)?;
+    if !signed::KEYS.is_empty() {
+        signed::update(&folder, &mut state, signed::KEYS, |name, most| {
+            let url = format!("{}/{name}", signed::ADDRESS);
+            let answer = web.get(&url, None, None, 60)?.ok_or("The server gave no answer")?;
+            read(answer, most).map_err(|error| format!("I cannot read {url}: {error}"))
+        })?;
+        return save(&folder, state).map_err(wrong);
+    }
+    signed::leave(&folder, &mut state);
+    if let Err(error) = used(&web, &folder, &mut state) {
+        // The rest is still worth having, but the first time we need this list too.
+        if !folder.join("used.json").exists() {
+            return Err(error);
+        }
+        eprintln!("{error}");
+    }
     for ecosystem in Ecosystem::ALL {
         let name = ecosystem.name();
         let age = now().saturating_sub(state.whole.get(name).copied().unwrap_or_default());
@@ -87,11 +102,14 @@ pub fn update() -> Result<(), String> {
             whole(&web, &folder, ecosystem, &mut state)?;
         }
     }
+    save(&folder, state).map_err(wrong)
+}
+
+fn save(folder: &Path, mut state: State) -> io::Result<()> {
     state.asked = now();
     replace(&folder.join("state.json"), |file| {
         serde_json::to_writer(file, &state).map_err(io::Error::from)
     })
-    .map_err(wrong)
 }
 
 /// The lists are public, but what we remember about your projects is in the same folder.

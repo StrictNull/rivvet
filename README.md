@@ -4,7 +4,7 @@ Lockline tells you when a package you have becomes a risk, and what to do about 
 
 It reads your lock files, `node_modules`, global tools and package caches, and compares every version with the public lists of harmful packages and known holes. Then it sorts what it finds into three levels: act now, plan it, and know about it.
 
-This is the first version. It reads npm, Bun, pnpm, Yarn and Cargo, and runs in the terminal.
+This is the first version. It reads npm, Bun, pnpm, Yarn and Cargo, and runs in the terminal. `lockline watch` also shows alerts on the desktop.
 
 ## Use it
 
@@ -13,9 +13,11 @@ lockline [folder]              what to do now. Without a folder: everything in y
 lockline why <name> [folder]   where a package comes from, and who asked for it
 lockline check [folder]        for CI: fails on "act now"
 lockline update                gets the newest advisories
+lockline watch                 stays on, and tells you when something new needs you now
+lockline watch on|off|status   the same in the background, also after a restart
 ```
 
-The first run fetches the lists, about 230 MB, and keeps 40 MB of them. Run `lockline update` when you want new ones.
+The first run fetches the lists, about 230 MB, and keeps 40 MB of them. After that it only fetches what has changed, at most once a day, or every 15 minutes with `lockline watch`.
 
 ## What it does not do
 
@@ -39,6 +41,7 @@ fuzz/run.sh locks 60        # also: lockb, advisories
 |---|---|
 | `crates/engine` | Reads lock files, compares versions and decides what comes first. No disk and no network |
 | `crates/cli` | The `lockline` program: finds the files, fetches the lists, shows the answer |
+| `crates/lists` | The signed lists: how they look, how to make them and how to check them. Not in use yet |
 | `crates/wasm` | The engine as WebAssembly, for the service |
 | `fuzz` | Throws broken files at the readers. Not a part of the program |
 

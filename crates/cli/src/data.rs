@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 mod fetch;
+mod signed;
 pub use fetch::{make_private, update};
 
 const DAY: u64 = 86_400;
@@ -33,6 +34,9 @@ struct State {
     /// The time of the newest advisory in each list, as OSV writes it.
     #[serde(default)]
     newest: BTreeMap<String, String>,
+    /// When the signed lists were made. Zero when the lists come from OSV.
+    #[serde(default)]
+    made: u64,
     #[serde(default)]
     news: News,
 }
@@ -45,6 +49,14 @@ pub struct News {
     /// The last update that can be about any package.
     all: u64,
     names: Vec<(u64, Ecosystem, String)>,
+}
+
+impl State {
+    /// The server says when the signed lists were made. Somebody who keeps new ones from us cannot change that.
+    fn days_old(&self) -> u64 {
+        let time = if self.made == 0 { self.asked } else { self.made };
+        now().saturating_sub(time) / DAY
+    }
 }
 
 impl News {
@@ -188,7 +200,7 @@ pub fn load(scan: &Scan, offline: bool) -> Result<Data, String> {
     }
     Ok(Data {
         advisories,
-        days_old: now().saturating_sub(state(&folder).asked) / DAY,
+        days_old: state(&folder).days_old(),
     })
 }
 
