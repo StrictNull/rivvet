@@ -60,7 +60,7 @@ fn manifest(path: &Path) -> Option<Package> {
     Some(Package::new(Ecosystem::Npm, manifest.name, manifest.version))
 }
 
-/// Tools for the whole computer, and caches. Yarn's caches are not read yet.
+/// Tools for the whole computer, and caches. Yarn's caches are not read yet, and `scan` says so.
 pub fn elsewhere(home: &Path) -> Vec<(PathBuf, Place, Vec<Package>)> {
     let mut found = Vec::new();
     let mut tools: Vec<PathBuf> = ["/usr/local/lib/node_modules", "/opt/homebrew/lib/node_modules"]

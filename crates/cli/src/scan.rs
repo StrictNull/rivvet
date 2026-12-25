@@ -140,6 +140,11 @@ pub fn folder(path: &Path) -> Scan {
 
 pub fn computer(home: &Path) -> Scan {
     let mut scan = folder(home);
+    for path in ["Library/Caches/Yarn", ".cache/yarn", ".yarn/berry/cache"].map(|path| home.join(path)) {
+        if path.is_dir() {
+            scan.unread.push((path, "I cannot read the cache of Yarn yet".into()));
+        }
+    }
     for (path, place, packages) in installed::elsewhere(home) {
         scan.found.extend(packages.into_iter().map(|package| Found {
             package,
