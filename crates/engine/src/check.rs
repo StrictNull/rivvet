@@ -43,6 +43,20 @@ pub struct Issue {
     pub fixable: bool,
 }
 
+impl Issue {
+    /// Something worth knowing that no advisory is about.
+    pub fn note(summary: String) -> Issue {
+        Issue {
+            ids: Vec::new(),
+            kind: Kind::Notice,
+            summary,
+            severity: None,
+            exploited: false,
+            fixable: false,
+        }
+    }
+}
+
 /// What is wrong with this version. `advisories` are the ones about this package.
 pub fn issues(version: &str, advisories: &[Advisory]) -> Vec<Issue> {
     let mut groups: Vec<Vec<&Advisory>> = Vec::new();

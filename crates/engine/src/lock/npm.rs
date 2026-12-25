@@ -17,6 +17,7 @@ struct Entry {
     /// Only there when the folder has another name than the package.
     name: Option<String>,
     version: Option<String>,
+    deprecated: Option<String>,
     #[serde(default)]
     link: bool,
     #[serde(flatten)]
@@ -72,6 +73,7 @@ fn read_packages(packages: &BTreeMap<String, Entry>) -> Result<Graph, String> {
             Some(version) if from_registry(version) => {
                 let package = graph.add(Npm, entry.name.as_deref().unwrap_or(name), version);
                 places.add(folder, name, package);
+                graph.notes.extend(entry.deprecated.clone().map(|note| (package, note)));
                 found.push((path, entry, Some(package)));
             }
             _ => graph.unknown.push(entry.name.as_deref().unwrap_or(name).to_string()),

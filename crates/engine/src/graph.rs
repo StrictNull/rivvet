@@ -1,7 +1,7 @@
 //! What a lock file says: the packages, who needs whom, and which ones the project asked for itself.
 
 use crate::{Ecosystem, Package};
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 #[derive(Debug, Default)]
 pub struct Graph {
@@ -11,6 +11,8 @@ pub struct Graph {
     pub direct: Vec<Direct>,
     /// Packages from git, a folder or a private registry. No advisory list knows them.
     pub unknown: Vec<String>,
+    /// What the makers say about a version that they do not want anybody to use any more.
+    pub notes: HashMap<usize, String>,
 }
 
 /// A package that the project asks for itself.

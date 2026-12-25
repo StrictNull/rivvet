@@ -52,7 +52,7 @@ impl<'a> Report<'a> {
                 let (level, reason) = check::level(issue, found.place);
                 (level, reason, issue)
             };
-            let mut issues: Vec<_> = issues.iter().map(with_level).collect();
+            let mut issues: Vec<_> = issues.iter().chain(&found.note).map(with_level).collect();
             issues.sort_by_key(|(level, ..)| *level);
             Some(Finding {
                 found,
@@ -185,7 +185,12 @@ impl<'a> Report<'a> {
             &format!("  {}", first.found.package.name),
             &format!(": {}{severity}", issue.summary),
         );
-        out.line(&format!("    {reason}. https://osv.dev/{}", issue.ids[0]));
+        let source = issue
+            .ids
+            .first()
+            .map(|id| format!(". https://osv.dev/{id}"))
+            .unwrap_or_default();
+        out.line(&format!("    {reason}{source}"));
 
         // What to do now is never shortened.
         let most = if all || level == Level::ActNow { usize::MAX } else { 3 };

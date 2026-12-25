@@ -1,7 +1,7 @@
 //! Finds the packages: in lock files, in `node_modules`, among global tools and in caches.
 
 use crate::installed;
-use lockline_engine::check::Place;
+use lockline_engine::check::{Issue, Place};
 use lockline_engine::lock::{self, Kind};
 use lockline_engine::{Ecosystem, Package};
 use rayon::prelude::*;
@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// A package version, and one place where it is.
-#[derive(Debug, PartialEq, Eq, Hash)]
+#[derive(Debug)]
 pub struct Found {
     pub package: Package,
     pub place: Place,
@@ -18,6 +18,8 @@ pub struct Found {
     pub at: PathBuf,
     /// From what the project asked for to this package. Only from lock files.
     pub way: Vec<String>,
+    /// What the makers say about this version, when they do not want anybody to use it.
+    pub note: Option<Issue>,
 }
 
 #[derive(Default)]
@@ -34,11 +36,15 @@ pub struct Scan {
 const LARGEST: u64 = 100 * 1024 * 1024;
 
 pub fn read(path: &Path) -> Result<String, String> {
+    String::from_utf8(read_bytes(path)?).map_err(|_| "it is not text".into())
+}
+
+fn read_bytes(path: &Path) -> Result<Vec<u8>, String> {
     let size = fs::metadata(path).map_err(|error| error.to_string())?.len();
     if size > LARGEST {
         return Err("it is too large".into());
     }
-    fs::read_to_string(path).map_err(|error| error.to_string())
+    fs::read(path).map_err(|error| error.to_string())
 }
 
 pub fn folder(path: &Path) -> Scan {
@@ -76,7 +82,7 @@ pub fn folder(path: &Path) -> Scan {
         .map(|(path, kind)| {
             let own = manifests.get(&(folder_of(path).to_path_buf(), kind.manifest()));
             let texts: Vec<String> = own.into_iter().flatten().filter_map(|path| read(path).ok()).collect();
-            (path, read(path).and_then(|text| lock::read(*kind, &text, &texts)))
+            (path, read_bytes(path).and_then(|file| lock::read(*kind, file, &texts)))
         })
         .collect();
     let mut locked: HashMap<&Path, HashSet<Package>> = HashMap::new();
@@ -105,6 +111,10 @@ pub fn folder(path: &Path) -> Scan {
                         .iter()
                         .map(|&step| graph.packages[step].name.clone())
                         .collect(),
+                    note: graph
+                        .notes
+                        .get(&index)
+                        .map(|note| Issue::note(format!("The makers say: {note}"))),
                 }
             }));
     }
@@ -132,6 +142,7 @@ pub fn folder(path: &Path) -> Scan {
             place,
             at: at.to_path_buf(),
             way: Vec::new(),
+            note: None,
         }));
     }
     scan.tidy()
@@ -139,23 +150,39 @@ pub fn folder(path: &Path) -> Scan {
 
 pub fn computer(home: &Path) -> Scan {
     let mut scan = folder(home);
-    for path in ["Library/Caches/Yarn", ".cache/yarn", ".yarn/berry/cache"].map(|path| home.join(path)) {
-        if path.is_dir() {
-            scan.unread.push((path, "I cannot read the cache of Yarn yet".into()));
-        }
-    }
     for (path, place, packages) in installed::elsewhere(home) {
         scan.found.extend(packages.into_iter().map(|package| Found {
             package,
             place,
             at: path.clone(),
             way: Vec::new(),
+            note: None,
         }));
     }
     scan.tidy()
 }
 
 impl Scan {
+    /// Marks the crates that their makers have withdrawn. Cargo keeps its own copy of what crates.io says, so nothing
+    /// has to be asked. That copy is from the last time Cargo looked at the crate.
+    pub fn mark_withdrawn(&mut self, home: &Path) {
+        let crates = self.found.iter_mut().filter(|found| {
+            found.package.ecosystem == Ecosystem::Crates && matches!(found.place, Place::Shipped | Place::Dev)
+        });
+        let mut known: HashMap<String, HashSet<String>> = HashMap::new();
+        for found in crates {
+            let name = &found.package.name;
+            let withdrawn = known
+                .entry(name.clone())
+                .or_insert_with(|| installed::withdrawn(home, name));
+            if withdrawn.contains(&found.package.version) {
+                found.note = Some(Issue::note(
+                    "Its makers have withdrawn this version from crates.io".into(),
+                ));
+            }
+        }
+    }
+
     /// One line for each package version in each folder, with the place that matters most.
     fn tidy(mut self) -> Scan {
         self.found
@@ -213,11 +240,6 @@ impl Tree {
             } else if kind.is_file() {
                 if let Some(kind) = Kind::of(name) {
                     tree.locks.push((entry.path(), kind));
-                } else if name == "bun.lockb" {
-                    tree.unread.push((
-                        entry.path(),
-                        "it is the older Bun format. Run bun install --save-text-lockfile".into(),
-                    ));
                 } else if name == "package.json" || name == "Cargo.toml" {
                     tree.manifests.push(entry.path());
                 }

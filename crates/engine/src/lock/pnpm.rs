@@ -19,11 +19,24 @@ pub fn read(text: &str) -> Result<Graph, String> {
     // From version 9 the needs are in `snapshots`, once for each set of peers.
     let list = file.child("snapshots").or_else(|| file.child("packages"));
     let entries = list.map(|list| list.children.as_slice()).unwrap_or_default();
+    let packages = file
+        .child("packages")
+        .map(|list| list.children.as_slice())
+        .unwrap_or_default();
+    let notes: HashMap<&str, &str> = packages
+        .iter()
+        .filter_map(|entry| Some((entry.pair().0, entry.value("deprecated")?)))
+        .collect();
     for entry in entries {
         let key = entry.pair().0.trim_start_matches('/');
         match split(key, old) {
             Some((name, version)) if from_registry(version) => {
-                places.insert(key, graph.add(Npm, name, version));
+                let package = graph.add(Npm, name, version);
+                places.insert(key, package);
+                // From version 9 this stands in the other list, under the key without peers.
+                let plain = format!("{name}@{version}");
+                let details = notes.get(plain.as_str()).copied().or_else(|| entry.value("deprecated"));
+                graph.notes.extend(details.map(|note| (package, note.to_string())));
             }
             _ => graph.unknown.push(key.to_string()),
         }

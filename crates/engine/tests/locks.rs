@@ -297,6 +297,51 @@ fn cargo() {
     );
 }
 
+#[test]
+fn keeps_what_the_makers_say() {
+    let npm = r#"{ "packages": { "node_modules/a": { "version": "1.0.0", "deprecated": "Use b" } } }"#;
+    let pnpm =
+        "lockfileVersion: '9.0'\npackages:\n  a@1.0.0:\n    deprecated: Use b\nsnapshots:\n  a@1.0.0(c@2.0.0): {}\n";
+    for (kind, text) in [(Kind::Npm, npm), (Kind::Pnpm, pnpm)] {
+        assert_eq!(read(kind, text, &[]).unwrap().notes[&0], "Use b", "{kind:?}");
+    }
+}
+
+/// A real file, written by Bun 1.4 for a small project with public packages.
+#[test]
+fn bun_binary() {
+    let graph = read(Kind::Lockb, include_bytes!("bun.lockb"), &[]).unwrap();
+    let mut found: Vec<_> = graph
+        .packages
+        .iter()
+        .zip(graph.dev_only())
+        .zip(graph.ways())
+        .map(|((one, dev), way)| format!("{}@{} {} {dev}", one.name, one.version, way.len()))
+        .collect();
+    found.sort();
+    let expected = [
+        "@types/ms@0.7.34 1 true",
+        "debug@4.3.4 1 false",
+        "lru-cache@6.0.0 2 false",
+        "ms@2.1.2 2 false",
+        "ms@2.1.3 1 false",
+        "react@18.3.0-canary-a870b2d54-20240314 1 true",
+        "semver@7.5.4 1 false",
+        "use-sync-external-store@1.2.0 1 true",
+        "yallist@4.0.0 3 false",
+    ];
+    assert_eq!(found, expected);
+
+    // Every shorter file, and one with any byte changed, gives an answer or an error.
+    let file = include_bytes!("bun.lockb");
+    for end in 0..file.len() {
+        let _ = read(Kind::Lockb, &file[..end], &[]);
+        let mut changed = file.to_vec();
+        changed[end] ^= 0xff;
+        let _ = read(Kind::Lockb, changed, &[]).map(|graph| graph.ways());
+    }
+}
+
 /// `@a/web` needs `web`. The two names end the same way, and the first must not be taken for the second.
 /// It can also work with `tool`, but does not need it.
 #[test]

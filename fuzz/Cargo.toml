@@ -30,3 +30,9 @@ name = "advisories"
 path = "targets/advisories.rs"
 test = false
 doc = false
+
+[[bin]]
+name = "lockb"
+path = "targets/lockb.rs"
+test = false
+doc = false

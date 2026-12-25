@@ -65,7 +65,7 @@ fn run(options: &Options) -> Result<ExitCode, String> {
         _ => return Err("One folder at a time. Try lockline --help".into()),
     };
     let home = std::env::home_dir().ok_or("I cannot find your home folder")?;
-    let scan = match folder {
+    let mut scan = match folder {
         Some(folder) => {
             let path = PathBuf::from(folder)
                 .canonicalize()
@@ -78,6 +78,7 @@ fn run(options: &Options) -> Result<ExitCode, String> {
         report::why(&scan, name, &home);
         return Ok(ExitCode::SUCCESS);
     }
+    scan.mark_withdrawn(&home);
     let data = data::load(&scan, options.offline)?;
     let answers = report::answers(&scan, &data);
     let report = report::Report::new(&scan, &answers, data.days_old);

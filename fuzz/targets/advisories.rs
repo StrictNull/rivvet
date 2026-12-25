@@ -6,9 +6,16 @@ use lockline_engine::advisory::{Advisory, Kind};
 use lockline_engine::check::{Place, issues, level, updates};
 
 fuzz_target!(|text: &str| {
-    let Some((version, record)) = text.split_once('\n') else { return };
-    let Ok(record) = serde_json::from_str(record) else { return };
-    let advisories: Vec<Advisory> = Advisory::from_osv(&record).into_iter().map(|(.., advisory)| advisory).collect();
+    let Some((version, record)) = text.split_once('\n') else {
+        return;
+    };
+    let Ok(record) = serde_json::from_str(record) else {
+        return;
+    };
+    let advisories: Vec<Advisory> = Advisory::from_osv(&record)
+        .into_iter()
+        .map(|(.., advisory)| advisory)
+        .collect();
     let found = issues(version, &advisories);
     for issue in &found {
         for place in [Place::Shipped, Place::Dev, Place::Leftover, Place::Global, Place::Cache] {
@@ -21,7 +28,10 @@ fuzz_target!(|text: &str| {
     // An update must always leave less that is wrong than there was.
     for update in updates {
         assert!(update.solves > 0 && update.solves <= holes);
-        let after = issues(&update.to, &advisories).into_iter().filter(|issue| issue.kind != Kind::Notice).count();
+        let after = issues(&update.to, &advisories)
+            .into_iter()
+            .filter(|issue| issue.kind != Kind::Notice)
+            .count();
         assert!(after < holes);
     }
     // What we save must come back the same.

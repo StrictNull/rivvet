@@ -34,13 +34,20 @@ impl Place {
         fs::write(path, text).unwrap();
     }
 
+    /// In the project.
     fn run(&self, words: &[&str]) -> (Option<i32>, String) {
+        let project = self.0.join("app");
+        self.run_at(&[words, &[project.to_str().unwrap()]].concat())
+    }
+
+    /// In everything below the home folder, which is a made-up one.
+    fn run_at(&self, words: &[&str]) -> (Option<i32>, String) {
         let mut command = Command::new(env!("CARGO_BIN_EXE_lockline"));
         command
             .args(words)
-            .arg(self.0.join("app"))
             .arg("--offline")
-            .env("LOCKLINE_DATA", self.0.join("data"));
+            .env("LOCKLINE_DATA", self.0.join("data"))
+            .env("HOME", &self.0);
         let Output { status, stdout, stderr } = command.output().unwrap();
         (
             status.code(),
@@ -114,4 +121,52 @@ fn does_not_trust_the_project() {
     assert!(!text.contains('\u{1b}'), "{text:?}");
     assert!(!text.contains("made to do harm"), "{text}");
     assert!(text.contains("I did not read") && text.contains("web"), "{text}");
+}
+
+/// The newer Yarn keeps archives, and the first one keeps folders.
+#[cfg(unix)]
+#[test]
+fn reads_the_caches_of_yarn() {
+    let place = Place::new("reads_the_caches_of_yarn");
+    place.write(
+        ".cache/yarn/v6/npm-old-1.0.0-abc-integrity/node_modules/old/package.json",
+        r#"{ "name": "old", "version": "1.0.0" }"#,
+    );
+    let cache = place.0.join(".yarn/berry/cache");
+    fs::create_dir_all(&cache).unwrap();
+    let file = fs::File::create(cache.join("@a-b-c-npm-1.0.0-rc.1-0123456789-10c0.zip")).unwrap();
+    let mut archive = zip::ZipWriter::new(file);
+    archive
+        .start_file(
+            "node_modules/@a/b-c/package.json",
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
+    archive.finish().unwrap();
+    let (_, text) = place.run_at(&["why", "old"]);
+    assert!(text.contains("old 1.0.0 in ~/.cache/yarn"), "{text}");
+    let (_, text) = place.run_at(&["why", "@a/b-c"]);
+    assert!(text.contains("@a/b-c 1.0.0-rc.1 in ~/.yarn/berry/cache"), "{text}");
+}
+
+#[cfg(unix)]
+#[test]
+fn says_when_a_crate_is_withdrawn() {
+    let place = Place::new("says_when_a_crate_is_withdrawn");
+    let index = "\u{3}\u{2}\0\0\0etag: \"x\"\01.0.0\0{\"name\":\"Some_crate\",\"vers\":\"1.0.0\",\"yanked\":true}\01.0.1\0{\"name\":\"Some_crate\",\"vers\":\"1.0.1\",\"yanked\":false}\0";
+    place.write(
+        ".cargo/registry/index/index.crates.io-abc/.cache/so/me/some_crate",
+        index,
+    );
+    let lock = |version: &str| {
+        format!(
+            "[[package]]\nname = \"Some_crate\"\nversion = \"{version}\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n\n[[package]]\nname = \"../../../x\"\nversion = \"1.0.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n"
+        )
+    };
+    place.write("app/Cargo.lock", &lock("1.0.0"));
+    let (_, text) = place.run(&["--all"]);
+    assert!(text.contains("Its makers have withdrawn this version"), "{text}");
+    place.write("app/Cargo.lock", &lock("1.0.1"));
+    let (_, text) = place.run(&["--all"]);
+    assert!(!text.contains("withdrawn"), "{text}");
 }

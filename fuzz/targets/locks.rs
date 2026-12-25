@@ -18,7 +18,9 @@ fuzz_target!(|text: &str| {
     let mut parts = text[1..].split("\n%%%\n").map(str::to_string);
     let lock = parts.next().unwrap_or_default();
     let manifests: Vec<String> = parts.collect();
-    let Ok(graph) = read(kind, &lock, &manifests) else { return };
+    let Ok(graph) = read(kind, &lock, &manifests) else {
+        return;
+    };
 
     let number = graph.packages.len();
     assert_eq!(graph.needs.len(), number);

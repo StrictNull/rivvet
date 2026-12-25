@@ -2,6 +2,7 @@
 
 mod bun;
 mod cargo;
+mod lockb;
 mod npm;
 mod outline;
 mod pnpm;
@@ -15,6 +16,8 @@ use std::collections::{BTreeMap, HashMap};
 pub enum Kind {
     Npm,
     Bun,
+    /// Bun's older format, which is not text.
+    Lockb,
     Pnpm,
     Yarn,
     Cargo,
@@ -25,6 +28,7 @@ impl Kind {
         Some(match file_name {
             "package-lock.json" | "npm-shrinkwrap.json" => Kind::Npm,
             "bun.lock" => Kind::Bun,
+            "bun.lockb" => Kind::Lockb,
             "pnpm-lock.yaml" => Kind::Pnpm,
             "yarn.lock" => Kind::Yarn,
             "Cargo.lock" => Kind::Cargo,
@@ -44,13 +48,16 @@ impl Kind {
 
 /// Reads a lock file. `manifests` are the texts of the manifests in the project, workspaces included.
 /// Yarn and Cargo need them to know what is only for development.
-pub fn read(kind: Kind, text: &str, manifests: &[String]) -> Result<Graph, String> {
+pub fn read(kind: Kind, file: impl AsRef<[u8]>, manifests: &[String]) -> Result<Graph, String> {
+    let file = file.as_ref();
+    let text = || std::str::from_utf8(file).map_err(|_| "it is not text".to_string());
     match kind {
-        Kind::Npm => npm::read(text),
-        Kind::Bun => bun::read(text),
-        Kind::Pnpm => pnpm::read(text),
-        Kind::Yarn => yarn::read(text, manifests),
-        Kind::Cargo => cargo::read(text, manifests),
+        Kind::Npm => npm::read(text()?),
+        Kind::Bun => bun::read(text()?),
+        Kind::Lockb => lockb::read(file),
+        Kind::Pnpm => pnpm::read(text()?),
+        Kind::Yarn => yarn::read(text()?, manifests),
+        Kind::Cargo => cargo::read(text()?, manifests),
     }
 }
 
