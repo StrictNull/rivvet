@@ -412,7 +412,7 @@ pub fn count(number: usize, thing: &str) -> String {
 }
 
 /// Names, paths and texts come from others. They must not be able to move the cursor or change the window.
-fn plain(text: &str) -> String {
+pub fn plain(text: &str) -> String {
     let hidden = |letter: char| {
         letter.is_control()
             || matches!(letter, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')

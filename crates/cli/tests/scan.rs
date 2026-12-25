@@ -241,3 +241,29 @@ fn compares_new_advisories() {
     assert_eq!(round(), "");
     assert!(place.run(&["check"]).1.contains("No known issue"));
 }
+
+/// A folder that we may not read is not safe, only unseen.
+#[cfg(unix)]
+#[test]
+fn says_which_folders_are_closed() {
+    use std::os::unix::fs::PermissionsExt;
+    let place = Place::new("says_which_folders_are_closed");
+    place.write("closed/package-lock.json", &LOCK.replace("VERSION", "1.0.0"));
+    let allow = |mode| fs::set_permissions(place.0.join("closed"), fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o000);
+    let first = place.run_at(&["watch-round", "--full"]).1;
+    let second = place.run_at(&["watch-round", "--full"]).1;
+    let status = place.run_at(&["watch", "status"]).1;
+    allow(0o755);
+    assert!(
+        first.contains("I cannot read 1 folder, so nothing there is watched"),
+        "{first}"
+    );
+    assert_eq!(second, "");
+    assert!(
+        status.contains("Not watched, because I cannot read it") && status.contains("closed"),
+        "{status}"
+    );
+    let text = place.run_at(&["watch-round", "--full"]).1;
+    assert!(text.starts_with("Act now: web"), "{text}");
+}

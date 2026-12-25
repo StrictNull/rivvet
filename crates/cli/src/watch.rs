@@ -44,6 +44,8 @@ struct Memory {
     to_plan: usize,
     names: HashSet<(Ecosystem, String)>,
     told: BTreeSet<Told>,
+    /// What the last look at everything could not read, and why.
+    unread: Vec<(PathBuf, String)>,
 }
 
 fn memory_file() -> Result<PathBuf, String> {
@@ -166,6 +168,7 @@ pub fn round(home: &Path, folders: &[&str], options: &Options) -> Result<(), Str
                 .fold(scan::Scan::default(), scan::Scan::join)
         };
         scan.mark_withdrawn(home);
+        let media = scan::media(home);
         let data = data::load(&scan, options.offline || memory.full != 0)?;
         let answers = report::answers(&scan, &data);
         let report = Report::new(&scan, &answers, data.days_old);
@@ -174,6 +177,12 @@ pub fn round(home: &Path, folders: &[&str], options: &Options) -> Result<(), Str
             .into_iter()
             .map(|(ecosystem, name)| (ecosystem, name.to_string()));
 
+        // Folders that the system keeps closed. Nothing in them is watched, and nobody would notice.
+        let closed = scan
+            .unread
+            .iter()
+            .filter(|(path, _)| path.is_dir() && !media.contains(path));
+        let closed: Vec<(PathBuf, String)> = closed.cloned().collect();
         let mut lines = Vec::new();
         let alerts = report.alerts(home);
         let first = memory.full == 0;
@@ -182,9 +191,15 @@ pub fn round(home: &Path, folders: &[&str], options: &Options) -> Result<(), Str
         } else {
             lines.extend(new_alerts(&alerts, &memory.told));
         }
+        if full && closed.iter().any(|one| !memory.unread.contains(one)) {
+            let folders = count(closed.len(), "folder");
+            let text = format!("I cannot read {folders}, so nothing there is watched. Run lockline watch status");
+            lines.push(("Lockline does not see everything".into(), text));
+        }
         if full {
             memory.names = names.collect();
             memory.told.clear();
+            memory.unread = closed.clone();
             memory.to_plan = report.to_plan();
             memory.full = memory.looked;
         } else {
@@ -305,13 +320,23 @@ pub fn status(home: &Path) -> Result<(), String> {
     println!(
         "{}",
         if running {
-            "Lockline is watching"
+            "Lockline is on"
         } else {
             "Lockline is not watching. Start with lockline watch on"
         }
     );
     if crate::service::is_on(home) {
         println!("It starts when you sign in");
+    }
+    if running && memory.looked == 0 {
+        println!("It has not finished its first look, so it watches nothing yet");
+        if cfg!(target_os = "macos") {
+            println!("If this stays, macOS is probably asking you whether it may read your folders");
+        }
+    }
+    for (path, reason) in &memory.unread {
+        let path = report::plain(&path.display().to_string());
+        println!("Not watched, because I cannot read it: {path}: {reason}");
     }
     if memory.looked != 0 {
         println!("Last look: {}", ago(memory.looked));
