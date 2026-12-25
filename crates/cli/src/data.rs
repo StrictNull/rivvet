@@ -1,24 +1,20 @@
-//! The advisories. They come from OSV, and the holes that attackers use from CISA. We always fetch the full lists,
-//! so nobody can see from outside which packages you have.
+//! The advisories on this computer. For each ecosystem there is a list, and a smaller file with what has changed since
+//! the list was made. `fetch` gets both.
 
 use crate::scan::Scan;
 use lockline_engine::Ecosystem;
 use lockline_engine::advisory::Advisory;
-use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, File};
-use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
+use std::io::{self, BufRead, BufReader, BufWriter};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
-const OSV: &str = "https://osv-vulnerabilities.storage.googleapis.com";
-const CISA: &str = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
+mod fetch;
+pub use fetch::{make_private, update};
 
-/// Limits on what we take in, well above the real sizes.
-const LARGEST_LIST: u64 = 2 * 1024 * 1024 * 1024;
-const LARGEST_RECORD: u64 = 32 * 1024 * 1024;
+const DAY: u64 = 86_400;
 
 /// Goes up when we write the lists in a new way, so older ones are fetched again.
 const FORMAT: u32 = 2;
@@ -31,7 +27,52 @@ struct State {
     asked: u64,
     /// The mark of each list we have, so the same one is not fetched twice.
     marks: BTreeMap<String, String>,
+    /// When each full list was fetched.
+    #[serde(default)]
+    whole: BTreeMap<String, u64>,
+    /// The time of the newest advisory in each list, as OSV writes it.
+    #[serde(default)]
+    newest: BTreeMap<String, String>,
+    #[serde(default)]
+    news: News,
 }
+
+/// Which packages have got new or changed advisories. Every update has a number, so that the one who watches can
+/// remember how far they have read.
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct News {
+    pub number: u64,
+    /// The last update that can be about any package.
+    all: u64,
+    names: Vec<(u64, Ecosystem, String)>,
+}
+
+impl News {
+    /// Whether something after this update is about one of the names.
+    pub fn since(&self, number: u64, names: &HashSet<(Ecosystem, String)>) -> bool {
+        self.all > number
+            || (self.names.iter()).any(|(at, one, name)| *at > number && names.contains(&(*one, name.clone())))
+    }
+
+    fn add(&mut self, names: Vec<(Ecosystem, String)>) {
+        self.names
+            .extend(names.into_iter().map(|(one, name)| (self.number, one, name)));
+        // Nobody needs a long history. What falls out is counted as news about everything.
+        if self.names.len() > 5000 {
+            self.names.clear();
+            self.all = self.number;
+        }
+    }
+}
+
+/// What an advisory says now, for each package in it. Without packages: it is withdrawn.
+#[derive(Serialize, Deserialize)]
+struct Change {
+    modified: String,
+    about: Vec<(String, Advisory)>,
+}
+
+type Changes = BTreeMap<String, Change>;
 
 pub struct Data {
     advisories: HashMap<(Ecosystem, String), Vec<Advisory>>,
@@ -47,7 +88,7 @@ impl Data {
     }
 }
 
-fn folder() -> Result<PathBuf, String> {
+pub fn folder() -> Result<PathBuf, String> {
     if let Some(folder) = std::env::var_os("LOCKLINE_DATA") {
         return Ok(folder.into());
     }
@@ -63,7 +104,27 @@ fn list(folder: &Path, ecosystem: Ecosystem) -> PathBuf {
     folder.join(format!("{}.txt", ecosystem.name()))
 }
 
-fn now() -> u64 {
+fn changes_file(folder: &Path, ecosystem: Ecosystem) -> PathBuf {
+    folder.join(format!("{}.changes.json", ecosystem.name()))
+}
+
+fn changes(folder: &Path, ecosystem: Ecosystem) -> Result<Changes, String> {
+    match fs::read(changes_file(folder, ecosystem)) {
+        Ok(text) => serde_json::from_slice(&text).map_err(|error| format!("The changes are damaged: {error}")),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Changes::new()),
+        Err(error) => Err(format!("I cannot read the changes: {error}")),
+    }
+}
+
+pub fn asked() -> Result<u64, String> {
+    Ok(state(&folder()?).asked)
+}
+
+pub fn news() -> Result<News, String> {
+    Ok(state(&folder()?).news)
+}
+
+pub fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -80,21 +141,28 @@ fn state(folder: &Path) -> State {
     })
 }
 
-/// The advisories about the packages in the scan. Gets the lists first when there are none.
+/// The advisories about the packages in the scan. Gets the lists first when there are none, or when they are a day old.
 pub fn load(scan: &Scan, offline: bool) -> Result<Data, String> {
     let folder = folder()?;
-    if state(&folder).asked == 0 || Ecosystem::ALL.iter().any(|one| !list(&folder, *one).exists()) {
+    let asked = state(&folder).asked;
+    if asked == 0 || Ecosystem::ALL.iter().any(|one| !list(&folder, *one).exists()) {
         if offline {
             return Err("There are no advisories here yet. Run lockline update once".into());
         }
         update()?;
+    } else if !offline && now().saturating_sub(asked) >= DAY {
+        // Old advisories are better than none, and the report says how old they are.
+        if let Err(error) = update() {
+            eprintln!("{error}");
+        }
     }
     let wrong = |error: io::Error| format!("I cannot read the advisories: {error}. Try lockline update");
     let used: HashSet<String> =
         serde_json::from_slice(&fs::read(folder.join("used.json")).map_err(wrong)?).unwrap_or_default();
     let names = scan.names();
-    let mut advisories = HashMap::new();
+    let mut advisories: HashMap<(Ecosystem, String), Vec<Advisory>> = HashMap::new();
     for ecosystem in Ecosystem::ALL {
+        let changes = changes(&folder, ecosystem)?;
         for line in BufReader::new(File::open(list(&folder, ecosystem)).map_err(wrong)?).lines() {
             let line = line.map_err(wrong)?;
             let Some((name, rest)) = line.split_once('\t') else {
@@ -105,146 +173,27 @@ pub fn load(scan: &Scan, offline: bool) -> Result<Data, String> {
             }
             let mut about: Vec<Advisory> = serde_json::from_str(rest)
                 .map_err(|error| format!("The advisories are damaged: {error}. Try lockline update"))?;
-            for advisory in &mut about {
-                let exploited = advisory.names().any(|name| used.contains(name));
-                advisory.exploited = exploited;
-            }
+            about.retain(|advisory| !changes.contains_key(&advisory.id));
             advisories.insert((ecosystem, name.to_string()), about);
         }
+        for (name, advisory) in changes.into_values().flat_map(|change| change.about) {
+            if names.contains(&(ecosystem, name.as_str())) {
+                advisories.entry((ecosystem, name)).or_default().push(advisory);
+            }
+        }
+    }
+    for advisory in advisories.values_mut().flatten() {
+        let exploited = advisory.names().any(|name| used.contains(name));
+        advisory.exploited = exploited;
     }
     Ok(Data {
         advisories,
-        days_old: now().saturating_sub(state(&folder).asked) / 86_400,
+        days_old: now().saturating_sub(state(&folder).asked) / DAY,
     })
-}
-
-pub fn update() -> Result<(), String> {
-    let folder = folder()?;
-    let wrong = |error: io::Error| format!("I cannot save the advisories in {}: {error}", folder.display());
-    fs::create_dir_all(&folder).map_err(wrong)?;
-    let mut state = state(&folder);
-    let agent = ureq::Agent::new_with_config(
-        ureq::Agent::config_builder()
-            .https_only(true)
-            .user_agent("lockline")
-            .timeout_connect(Some(Duration::from_secs(20)))
-            .build(),
-    );
-    let get = |url: &str| {
-        agent
-            .get(url)
-            .call()
-            .map_err(|error| format!("I cannot fetch {url}: {error}"))
-    };
-
-    let mut known = Vec::new();
-    get(CISA)?
-        .body_mut()
-        .as_reader()
-        .take(LARGEST_RECORD)
-        .read_to_end(&mut known)
-        .map_err(wrong)?;
-    let known: Value =
-        serde_json::from_slice(&known).map_err(|error| format!("The list from CISA is damaged: {error}"))?;
-    let used: Vec<&str> = known["vulnerabilities"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|one| one["cveID"].as_str())
-        .collect();
-    if used.is_empty() {
-        return Err("The list from CISA is empty, so something is wrong. I kept the one from before".into());
-    }
-    replace(&folder.join("used.json"), |file| {
-        serde_json::to_writer(file, &used).map_err(io::Error::from)
-    })
-    .map_err(wrong)?;
-    eprintln!("Holes that attackers use: {}", used.len());
-
-    for ecosystem in Ecosystem::ALL {
-        let name = ecosystem.name();
-        let mut answer = get(&format!("{OSV}/{name}/all.zip"))?;
-        let mark = answer
-            .headers()
-            .get("etag")
-            .and_then(|mark| mark.to_str().ok())
-            .unwrap_or_default()
-            .to_string();
-        if !mark.is_empty() && state.marks.get(name) == Some(&mark) && list(&folder, ecosystem).exists() {
-            eprintln!("Advisories for {name}: nothing new");
-            continue;
-        }
-        let size = answer
-            .headers()
-            .get("content-length")
-            .and_then(|size| size.to_str().ok()?.parse::<u64>().ok());
-        eprintln!(
-            "Advisories for {name}: fetching {} MB",
-            size.unwrap_or_default().div_ceil(1_000_000)
-        );
-        let archive = folder.join(format!("{name}.zip.part"));
-        let made = (|| {
-            let copied = io::copy(
-                &mut answer.body_mut().as_reader().take(LARGEST_LIST),
-                &mut File::create(&archive)?,
-            )?;
-            if size.is_some_and(|size| size != copied) {
-                return Err(io::Error::other("the download stopped halfway"));
-            }
-            convert(&archive, ecosystem, &list(&folder, ecosystem))
-        })();
-        let _ = fs::remove_file(&archive);
-        eprintln!("Advisories for {name}: {}", made.map_err(wrong)?);
-        state.marks.insert(name.to_string(), mark);
-    }
-    state.asked = now();
-    replace(&folder.join("state.json"), |file| {
-        serde_json::to_writer(file, &state).map_err(io::Error::from)
-    })
-    .map_err(wrong)
-}
-
-/// From the archive with one file for each advisory, to one line for each package. Gives the number of advisories.
-fn convert(archive: &Path, ecosystem: Ecosystem, to: &Path) -> io::Result<usize> {
-    let mut archive = zip::ZipArchive::new(BufReader::new(File::open(archive)?))?;
-    let mut lines: BTreeMap<String, Vec<Advisory>> = BTreeMap::new();
-    let mut total = 0;
-    let mut next = 0;
-    while next < archive.len() {
-        let end = (next + 8192).min(archive.len());
-        let mut records = Vec::with_capacity(end - next);
-        for index in next..end {
-            let mut text = Vec::new();
-            archive.by_index(index)?.take(LARGEST_RECORD).read_to_end(&mut text)?;
-            records.push(text);
-        }
-        next = end;
-        let read = |text: &Vec<u8>| serde_json::from_slice(text).map(|record| Advisory::from_osv(&record));
-        let read: Result<Vec<_>, _> = records.par_iter().map(read).collect();
-        for (_, name, advisory) in read?.into_iter().flatten().filter(|(one, ..)| *one == ecosystem) {
-            // The name starts a line and ends at a tab, so it can hold neither.
-            if !name.contains(['\t', '\n', '\r']) {
-                lines.entry(name).or_default().push(advisory);
-                total += 1;
-            }
-        }
-    }
-    if total == 0 {
-        return Err(io::Error::other("the list is empty, so I kept the one from before"));
-    }
-    replace(to, |file| {
-        for (name, advisories) in &lines {
-            write!(file, "{name}\t")?;
-            serde_json::to_writer(&mut *file, advisories)?;
-            writeln!(file)?;
-        }
-        Ok(())
-    })?;
-    Ok(total)
 }
 
 /// Writes beside the old file and then takes its place, so there is always a whole one.
-fn replace(path: &Path, write: impl FnOnce(&mut BufWriter<File>) -> io::Result<()>) -> io::Result<()> {
+pub fn replace(path: &Path, write: impl FnOnce(&mut BufWriter<File>) -> io::Result<()>) -> io::Result<()> {
     let new = path.with_extension("new");
     let mut file = BufWriter::new(File::create(&new)?);
     write(&mut file)?;

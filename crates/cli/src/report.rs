@@ -6,10 +6,10 @@ use lockline_engine::advisory::Kind;
 use lockline_engine::check::{self, Issue, Level, Update};
 use lockline_engine::severity::Severity;
 use lockline_engine::{Ecosystem, Package};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{IsTerminal, Write, stdout};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// A package version with something against it, in one place.
 pub struct Finding<'a> {
@@ -18,6 +18,27 @@ pub struct Finding<'a> {
     /// Those that give it the level come first.
     issues: Vec<(Level, &'static str, &'a Issue)>,
     updates: &'a [Update],
+}
+
+/// Something that is wrong with one package version in one place. We tell about it once.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Told {
+    pub at: PathBuf,
+    about: String,
+}
+
+impl Told {
+    /// The ecosystem and name, without the number of the advisory and without the version.
+    pub fn package(&self) -> &str {
+        let package = self.about.split_once(' ').map_or("", |(_, package)| package);
+        package.rsplit_once('@').map_or(package, |(name, _)| name)
+    }
+}
+
+pub struct Alert {
+    pub name: String,
+    /// What to say about each place.
+    pub places: Vec<(Told, String)>,
 }
 
 pub struct Report<'a> {
@@ -70,6 +91,52 @@ impl<'a> Report<'a> {
 
     pub fn acts_now(&self) -> bool {
         self.findings.iter().any(|finding| finding.level == Level::ActNow)
+    }
+
+    /// One alert for each package that needs somebody now.
+    pub fn alerts(&self, home: &Path) -> Vec<Alert> {
+        let mut packages: BTreeMap<(Ecosystem, &str), Vec<&Finding>> = BTreeMap::new();
+        for finding in self.findings.iter().filter(|finding| finding.level == Level::ActNow) {
+            let package = &finding.found.package;
+            packages
+                .entry((package.ecosystem, &package.name))
+                .or_default()
+                .push(finding);
+        }
+        let alert = |((_, name), findings): ((Ecosystem, &str), Vec<&Finding>)| {
+            let places = findings.iter().flat_map(|finding| {
+                let package = &finding.found.package;
+                let now = finding.issues.iter().filter(|(level, ..)| *level == Level::ActNow);
+                now.map(move |(.., issue)| {
+                    let id = issue.ids.first().map(String::as_str).unwrap_or_default();
+                    let version = format!("{} {}@{}", package.ecosystem.name(), package.name, package.version);
+                    let place = Told {
+                        at: finding.found.at.clone(),
+                        about: format!("{id} {version}"),
+                    };
+                    (place, *finding, *issue)
+                })
+            });
+            Alert {
+                name: plain(name),
+                places: places
+                    .map(|(told, finding, issue)| {
+                        let at = short(home, &finding.found.at);
+                        let text = format!("{}. In {at}: {}", issue.summary, advice(finding));
+                        (told, plain(&text))
+                    })
+                    .collect(),
+            }
+        };
+        packages.into_iter().map(alert).collect()
+    }
+
+    /// How many packages are worth planning an update for.
+    pub fn to_plan(&self) -> usize {
+        let plan = self.findings.iter().filter(|finding| finding.level == Level::PlanIt);
+        plan.map(|finding| (finding.found.package.ecosystem, &finding.found.package.name))
+            .collect::<BTreeSet<_>>()
+            .len()
     }
 
     pub fn print(&self, home: &Path, all: bool) {
@@ -340,7 +407,7 @@ fn advice(finding: &Finding) -> String {
     }
 }
 
-fn count(number: usize, thing: &str) -> String {
+pub fn count(number: usize, thing: &str) -> String {
     format!("{number} {thing}{}", if number == 1 { "" } else { "s" })
 }
 
@@ -353,6 +420,14 @@ fn plain(text: &str) -> String {
     text.chars()
         .map(|letter| if hidden(letter) { '?' } else { letter })
         .collect()
+}
+
+fn short(home: &Path, path: &Path) -> String {
+    match path.strip_prefix(home) {
+        Ok(rest) if rest.as_os_str().is_empty() => "~".into(),
+        Ok(rest) => format!("~/{}", rest.display()),
+        Err(_) => path.display().to_string(),
+    }
 }
 
 struct Out<'a> {
@@ -384,10 +459,6 @@ impl Out<'_> {
     }
 
     fn short(&self, path: &Path) -> String {
-        match path.strip_prefix(self.home) {
-            Ok(rest) if rest.as_os_str().is_empty() => "~".into(),
-            Ok(rest) => format!("~/{}", rest.display()),
-            Err(_) => path.display().to_string(),
-        }
+        short(self.home, path)
     }
 }

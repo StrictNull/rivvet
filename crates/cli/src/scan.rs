@@ -47,8 +47,27 @@ fn read_bytes(path: &Path) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|error| error.to_string())
 }
 
+/// Folders in the home folder of a Mac that hold media. macOS asks the user before a program may look there, and
+/// there is nothing for us.
+pub fn media(home: &Path) -> Vec<PathBuf> {
+    let names = ["Movies", "Music", "Pictures"]
+        .iter()
+        .filter(|_| cfg!(target_os = "macos"));
+    names.map(|name| home.join(name)).filter(|path| path.is_dir()).collect()
+}
+
+/// Whether projects can be below a folder with this name. Library holds the files of other programs. The caches in it
+/// are read on their own.
+pub fn enters(name: &str) -> bool {
+    !matches!(name, "node_modules" | "Library" | "Applications" | "target") && !name.starts_with('.')
+}
+
 pub fn folder(path: &Path) -> Scan {
-    let tree = Tree::of(path);
+    without(path, &[])
+}
+
+fn without(path: &Path, skip: &[PathBuf]) -> Scan {
+    let tree = Tree::of(path, skip);
     let mut scan = Scan {
         unread: tree.unread.clone(),
         ..Scan::default()
@@ -149,7 +168,11 @@ pub fn folder(path: &Path) -> Scan {
 }
 
 pub fn computer(home: &Path) -> Scan {
-    let mut scan = folder(home);
+    let media = media(home);
+    let mut scan = without(home, &media);
+    let reason = "macOS keeps media there. Name the folder to scan it";
+    scan.unread
+        .extend(media.into_iter().map(|path| (path, reason.to_string())));
     for (path, place, packages) in installed::elsewhere(home) {
         scan.found.extend(packages.into_iter().map(|package| Found {
             package,
@@ -183,6 +206,15 @@ impl Scan {
         }
     }
 
+    /// Everything in both.
+    pub fn join(mut self, other: Scan) -> Scan {
+        self.found.extend(other.found);
+        self.projects += other.projects;
+        self.unread.extend(other.unread);
+        self.unknown.extend(other.unknown);
+        self.tidy()
+    }
+
     /// One line for each package version in each folder, with the place that matters most.
     fn tidy(mut self) -> Scan {
         self.found
@@ -214,7 +246,7 @@ struct Tree {
 }
 
 impl Tree {
-    fn of(folder: &Path) -> Tree {
+    fn of(folder: &Path, skip: &[PathBuf]) -> Tree {
         let mut tree = Tree::default();
         let entries = match fs::read_dir(folder) {
             Ok(entries) => entries,
@@ -230,12 +262,10 @@ impl Tree {
             let name = entry.file_name();
             let Some(name) = name.to_str() else { continue };
             if kind.is_dir() {
-                match name {
-                    "node_modules" => tree.modules.push(entry.path()),
-                    // Library holds the files of other programs. The caches in it are read on their own.
-                    "Library" | "Applications" | "target" => {}
-                    _ if name.starts_with('.') => {}
-                    _ => below.push(entry.path()),
+                if name == "node_modules" {
+                    tree.modules.push(entry.path());
+                } else if enters(name) && !skip.contains(&entry.path()) {
+                    below.push(entry.path());
                 }
             } else if kind.is_file() {
                 if let Some(kind) = Kind::of(name) {
@@ -247,7 +277,7 @@ impl Tree {
         }
         below
             .par_iter()
-            .map(|folder| Tree::of(folder))
+            .map(|folder| Tree::of(folder, skip))
             .reduce(Tree::default, Tree::join)
             .join(tree)
     }

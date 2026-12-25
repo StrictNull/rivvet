@@ -170,3 +170,74 @@ fn says_when_a_crate_is_withdrawn() {
     let (_, text) = place.run(&["--all"]);
     assert!(!text.contains("withdrawn"), "{text}");
 }
+
+/// Each thing is told once, and again when it has been away and comes back.
+#[test]
+fn tells_once() {
+    let place = Place::new("tells_once");
+    place.write("app/package-lock.json", &LOCK.replace("VERSION", "1.0.0"));
+    let app = place.0.join("app");
+    let app = app.to_str().unwrap();
+    let round = |words: &[&str]| {
+        let (code, text) = place.run_at(&[&["watch-round"], words].concat());
+        assert_eq!(code, Some(0), "{text}");
+        text
+    };
+    // The first time there is one line, however much there is.
+    let text = round(&["--full"]);
+    assert!(
+        text.starts_with("Lockline is watching: 1 package to look at now"),
+        "{text}"
+    );
+    assert_eq!(round(&["--full"]), "");
+    assert_eq!(round(&[app]), "");
+
+    place.write("app/package-lock.json", &LOCK.replace("VERSION", "1.5.0"));
+    assert_eq!(round(&[app]), "");
+    place.write("app/package-lock.json", &LOCK.replace("VERSION", "1.0.0"));
+    let text = round(&[app]);
+    assert!(
+        text.starts_with("Act now: web: About 1. In ~/app: update to 1.5.0"),
+        "{text}"
+    );
+    assert_eq!(round(&[app]), "");
+    let (_, text) = place.run_at(&["watch", "status"]);
+    assert!(
+        text.contains("not watching") && text.contains("Needs you now: 1 package."),
+        "{text}"
+    );
+}
+
+/// A new advisory only starts a scan when it is about a package that is here.
+#[test]
+fn compares_new_advisories() {
+    let place = Place::new("compares_new_advisories");
+    place.write("app/package-lock.json", &LOCK.replace("VERSION", "1.5.0"));
+    let round = || place.run_at(&["watch-round"]).1;
+    assert!(round().contains("Nothing needs you now"));
+    let news = |number: u32, name: &str| {
+        let state = format!(
+            r#"{{ "format": 2, "asked": 1, "marks": {{}}, "news": {{ "number": {number}, "all": 0, "names": [[{number}, "npm", "{name}"]] }} }}"#
+        );
+        place.write("data/state.json", &state);
+    };
+    let harmful = r#"{ "MAL-1": { "modified": "2026-12-25T00:00:00Z", "about": [["web", { "id": "MAL-1", "kind": "harmful", "summary": "Takes \u001b[2J keys", "versions": ["1.5.0"] }]] } }"#;
+    place.write("data/npm.changes.json", harmful);
+    news(1, "other");
+    assert_eq!(round(), "");
+    news(2, "web");
+    let text = round();
+    assert!(
+        text.starts_with("Act now: web: Takes ?[2J keys. In ~/app: remove it"),
+        "{text:?}"
+    );
+    assert_eq!(round(), "");
+    // A changed advisory takes the place of the one in the list.
+    place.write(
+        "data/npm.changes.json",
+        r#"{ "MAL-1": { "modified": "2026-12-26T00:00:00Z", "about": [] } }"#,
+    );
+    news(3, "web");
+    assert_eq!(round(), "");
+    assert!(place.run(&["check"]).1.contains("No known issue"));
+}
