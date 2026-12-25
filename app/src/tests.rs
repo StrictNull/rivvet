@@ -1,8 +1,8 @@
 use crate::Assets;
-use crate::look::Look;
+use crate::look::{Choices, Look, Strength, Theme};
 use crate::panel::{HIGH, Panel, WIDE};
 use crate::store::{Store, Watch, address, now};
-use gpui::{AppContext, HeadlessAppContext, WindowAppearance, size};
+use gpui::{AppContext, HeadlessAppContext, Rgba, WindowAppearance, black, size, transparent_black, white};
 use lockline_engine::check::{Level, Place};
 use lockline_engine::severity::Severity;
 use lockline_engine::shown::{FORMAT, Item, Shown};
@@ -48,7 +48,7 @@ fn store(name: &str, items: Vec<Item>) -> Store {
         ..Shown::default()
     };
     fs::write(folder.join("report.json"), serde_json::to_vec(&shown).unwrap()).unwrap();
-    Store::open(folder)
+    Store::open(folder.clone(), folder)
 }
 
 #[test]
@@ -114,14 +114,15 @@ fn draws() {
     let mut cx = HeadlessAppContext::with_platform(text, Arc::new(Assets), gpui_platform::current_headless_renderer);
     let looks = [("light", WindowAppearance::Light), ("dark", WindowAppearance::Dark)];
     for (name, appearance) in looks {
-        for open in ["", "web", "vite"] {
+        for open in ["", "web", "vite", "settings"] {
             let data = data.clone();
             let window = cx
                 .open_window(size(WIDE, HIGH), |window, cx| {
-                    let store = cx.new(|_| Store::open(data));
+                    let store = cx.new(|_| Store::open(data.clone(), data));
                     cx.new(|cx| {
-                        let mut panel = Panel::new(store, Some(Look::of(appearance)), window, cx);
+                        let mut panel = Panel::new(store, Some(Look::of(appearance, None)), window, cx);
                         panel.unfold(open, None);
+                        panel.in_settings = open == "settings";
                         panel
                     })
                 })
@@ -163,4 +164,53 @@ fn a_click_opens_and_closes() {
     assert!(!click());
     std::thread::sleep(std::time::Duration::from_millis(350));
     assert!(click());
+}
+
+#[test]
+fn remembers_the_look() {
+    let folder = folder("look");
+    let open = || Store::open(folder.clone(), folder.join("kept"));
+    let mut store = open();
+    assert_eq!(store.choices, Choices::default());
+    let choices = Choices {
+        theme: Theme::Dark,
+        glass: false,
+        strength: Strength::High,
+    };
+    store.choose(choices).unwrap();
+    assert_eq!(open().choices, choices);
+    // A choice that this version does not know must not stop the app.
+    fs::write(folder.join("kept/look.json"), r#"{"theme":"purple"}"#).unwrap();
+    assert_eq!(open().choices, Choices::default());
+}
+
+/// The worst that can be behind glass is pure white or pure black.
+#[test]
+fn text_can_be_read_on_glass() {
+    let light = |color: Rgba| {
+        let part = |part: f32| match part <= 0.04045 {
+            true => part / 12.92,
+            false => ((part + 0.055) / 1.055).powf(2.4),
+        };
+        0.2126 * part(color.r) + 0.7152 * part(color.g) + 0.0722 * part(color.b)
+    };
+    let looks = [WindowAppearance::Light, WindowAppearance::Dark];
+    let strengths = [None, Some(Strength::Low), Some(Strength::Medium), Some(Strength::High)];
+    for (appearance, strength) in looks
+        .into_iter()
+        .flat_map(|look| strengths.map(|strength| (look, strength)))
+    {
+        let look = Look::of(appearance, strength);
+        for behind in [white(), black()] {
+            let panel = Rgba::from(behind).blend(look.background.into());
+            for pane in [transparent_black(), look.hover, look.pressed] {
+                let under = light(panel.blend(pane.into()));
+                for text in [look.text, look.quiet_text] {
+                    let text = light(text.into());
+                    let contrast = (text.max(under) + 0.05) / (text.min(under) + 0.05);
+                    assert!(contrast >= 4.5, "{appearance:?} {strength:?}: {contrast}");
+                }
+            }
+        }
+    }
 }

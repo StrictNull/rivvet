@@ -1,16 +1,18 @@
 //! Lockline in the menu bar. It shows what `lockline watch` has found, and never opens a project itself.
 
+mod glass;
 mod look;
 mod panel;
 mod service;
+mod settings;
 mod store;
 #[cfg(test)]
 mod tests;
 mod tray;
 
 use gpui::{
-    ActivationPolicy, App, AppContext, AssetSource, Entity, Global, QuitMode, SharedString, WindowBackgroundAppearance,
-    WindowBounds, WindowHandle, WindowKind, WindowOptions,
+    ActivationPolicy, App, AppContext, AssetSource, Entity, Global, QuitMode, SharedString, WindowBounds, WindowHandle,
+    WindowKind, WindowOptions,
 };
 use panel::Panel;
 use std::borrow::Cow;
@@ -28,6 +30,8 @@ impl AssetSource for Assets {
             "down.svg" => include_bytes!("../assets/down.svg"),
             "again.svg" => include_bytes!("../assets/again.svg"),
             "folder.svg" => include_bytes!("../assets/folder.svg"),
+            "back.svg" => include_bytes!("../assets/back.svg"),
+            "settings.svg" => include_bytes!("../assets/settings.svg"),
             "close.svg" => include_bytes!("../assets/close.svg"),
             _ => return Ok(None),
         };
@@ -71,7 +75,7 @@ fn main() -> anyhow::Result<()> {
     app.run(move |cx| {
         cx.set_activation_policy(ActivationPolicy::Accessory);
         prepare(cx);
-        let store = cx.new(|_| Store::open(folder));
+        let store = cx.new(|_| Store::open(folder, store::kept()));
         if let Err(error) = tray::install(service::opens_at_sign_in(), send, cx) {
             eprintln!("I cannot show an icon in the menu bar: {error}");
             return cx.quit();
@@ -178,6 +182,8 @@ fn open(store: &Entity<Store>, cx: &mut App) {
         cx.notify();
     });
     let (display_id, bounds) = tray::place(panel::WIDE, panel::HIGH, cx);
+    let choices = store.read(cx).choices;
+    choices.apply_theme(cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         display_id,
@@ -186,7 +192,7 @@ fn open(store: &Entity<Store>, cx: &mut App) {
         is_movable: false,
         is_resizable: false,
         is_minimizable: false,
-        window_background: WindowBackgroundAppearance::Transparent,
+        window_background: choices.background(),
         ..WindowOptions::default()
     };
     let store = store.clone();
@@ -201,6 +207,7 @@ fn open(store: &Entity<Store>, cx: &mut App) {
                     cx.global_mut::<Opened>().panel = Some(panel);
                     cx.activate(true);
                     let _ = panel.update(cx, |_, window, _| window.activate_window());
+                    glass::round_corners();
                 }
                 Err(error) => eprintln!("I cannot open the panel: {error}"),
             }

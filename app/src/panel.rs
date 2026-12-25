@@ -17,12 +17,13 @@ actions!(lockline, [Close, Next, Previous]);
 
 pub const WIDE: Pixels = px(400.);
 pub const HIGH: Pixels = px(620.);
+pub const CORNER: Pixels = px(12.);
 
 /// A package in the list, by its level, ecosystem and name.
 type Key = (Level, Ecosystem, String);
 
 pub struct Panel {
-    store: Entity<Store>,
+    pub store: Entity<Store>,
     focus: FocusHandle,
     /// Only for pictures in tests. Otherwise the panel follows the system.
     look: Option<Look>,
@@ -30,7 +31,8 @@ pub struct Panel {
     project: Option<PathBuf>,
     show_aside: bool,
     copied: Option<Key>,
-    problem: Option<String>,
+    pub problem: Option<String>,
+    pub in_settings: bool,
     was_active: bool,
     _parts: Vec<Subscription>,
     _clock: Task<()>,
@@ -70,6 +72,7 @@ impl Panel {
             show_aside: false,
             copied: None,
             problem: None,
+            in_settings: false,
             was_active: false,
             _parts: parts,
             _clock: clock,
@@ -129,6 +132,12 @@ impl Panel {
                         .on_click(cx.listener(|this, _, _, cx| this.act(cx, |store| store.ask()))),
                 )
             })
+            .child(
+                icon_button("settings", "settings.svg", "Appearance", look).on_click(cx.listener(|this, _, _, cx| {
+                    this.in_settings = true;
+                    cx.notify();
+                })),
+            )
     }
 
     /// One square for each project.
@@ -566,7 +575,7 @@ impl Panel {
         )
     }
 
-    fn act(&mut self, cx: &mut Context<Self>, act: impl FnOnce(&mut Store) -> std::io::Result<()>) {
+    pub fn act(&mut self, cx: &mut Context<Self>, act: impl FnOnce(&mut Store) -> std::io::Result<()>) {
         self.problem = self.store.update(cx, |store, cx| {
             let done = act(store);
             cx.notify();
@@ -589,21 +598,31 @@ impl Panel {
 
 impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let look = self.look.unwrap_or_else(|| Look::of(window.appearance()));
+        let look = self.look.unwrap_or_else(|| {
+            let glass = self.store.read(cx).choices.glass();
+            Look::of(window.appearance(), glass)
+        });
         div()
             .id("panel")
             .key_context("Panel")
             .track_focus(&self.focus)
             .role(Role::Application)
             .aria_label("Lockline")
-            .on_action(|_: &Close, window, _| window.remove_window())
+            .on_action(cx.listener(|this, _: &Close, window, cx| {
+                if this.in_settings {
+                    this.in_settings = false;
+                    cx.notify();
+                } else {
+                    window.remove_window();
+                }
+            }))
             .on_action(|_: &Next, window, cx| window.focus_next(cx))
             .on_action(|_: &Previous, window, cx| window.focus_prev(cx))
             .size_full()
             .flex()
             .flex_col()
             .overflow_hidden()
-            .rounded(px(12.))
+            .rounded(CORNER)
             .border_1()
             .border_color(look.line)
             .bg(look.background)
@@ -611,10 +630,14 @@ impl Render for Panel {
             .text_size(px(13.))
             .line_height(px(18.))
             .font_family(".SystemUIFont")
-            .child(self.header(&look, cx))
-            .children(self.projects(&look, cx))
-            .children(self.notices(&look, cx))
-            .child(self.list(&look, cx))
+            .map(|panel| match self.in_settings {
+                true => panel.child(self.settings(&look, cx)),
+                false => panel
+                    .child(self.header(&look, cx))
+                    .children(self.projects(&look, cx))
+                    .children(self.notices(&look, cx))
+                    .child(self.list(&look, cx)),
+            })
             .children(self.footer(&look, cx))
     }
 }
@@ -630,8 +653,9 @@ impl Render for Tip {
             .px(px(8.))
             .py(px(4.))
             .rounded(px(6.))
-            .bg(self.look.text)
-            .text_color(self.look.background)
+            // Never glass: it lies on top of other text.
+            .bg(self.look.button)
+            .text_color(self.look.button_text)
             .text_size(px(12.))
             .font_family(".SystemUIFont")
             .child(self.text.clone())
@@ -643,7 +667,7 @@ fn icon(name: &'static str, color: Hsla) -> impl IntoElement {
 }
 
 /// Anything that somebody can press, with the mouse or the keyboard.
-fn pressable(id: impl Into<ElementId>, look: &Look) -> Stateful<Div> {
+pub fn pressable(id: impl Into<ElementId>, look: &Look) -> Stateful<Div> {
     let look = *look;
     div()
         .id(id)
@@ -656,7 +680,7 @@ fn pressable(id: impl Into<ElementId>, look: &Look) -> Stateful<Div> {
         .focus_visible(move |style| style.border_color(look.ring))
 }
 
-fn icon_button(id: &'static str, name: &'static str, label: &'static str, look: &Look) -> Stateful<Div> {
+pub fn icon_button(id: &'static str, name: &'static str, label: &'static str, look: &Look) -> Stateful<Div> {
     let tip = *look;
     pressable(id, look)
         .flex()

@@ -1,5 +1,6 @@
 //! What the app knows. It comes from the files that `lockline watch` writes. The app never opens a project.
 
+use crate::look::Choices;
 use lockline_engine::Ecosystem;
 use lockline_engine::check::Level;
 use lockline_engine::shown::{self, Item, Shown};
@@ -41,7 +42,11 @@ pub enum Watch {
 }
 
 pub struct Store {
+    /// What the program that looks writes. It can all be made again.
     folder: PathBuf,
+    /// What the user has decided. Nobody else knows it.
+    kept: PathBuf,
+    pub choices: Choices,
     read: Option<SystemTime>,
     pub shown: Option<Shown>,
     pub watch: Watch,
@@ -144,6 +149,24 @@ pub fn folder() -> PathBuf {
     }
 }
 
+/// Not beside the report: that is a cache, and people empty those.
+pub fn kept() -> PathBuf {
+    if let Some(folder) = std::env::var_os("LOCKLINE_DATA") {
+        return folder.into();
+    }
+    match std::env::var_os("XDG_CONFIG_HOME") {
+        Some(config) => PathBuf::from(config).join("lockline"),
+        None if cfg!(target_os = "macos") => home().join("Library/Application Support/Lockline"),
+        None => home().join(".config/lockline"),
+    }
+}
+
+/// A file that is missing or broken is the same as no decisions.
+fn read<T: Default + for<'a> Deserialize<'a>>(file: PathBuf) -> T {
+    let text = fs::read(file).unwrap_or_default();
+    serde_json::from_slice(&text).unwrap_or_default()
+}
+
 pub fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -152,14 +175,15 @@ pub fn now() -> u64 {
 }
 
 impl Store {
-    pub fn open(folder: PathBuf) -> Store {
-        let aside = fs::read(folder.join("aside.json")).unwrap_or_default();
+    pub fn open(folder: PathBuf, kept: PathBuf) -> Store {
         let mut store = Store {
             folder,
+            choices: read(kept.join("look.json")),
             read: None,
             shown: None,
             watch: Watch::Off,
-            aside: serde_json::from_slice(&aside).unwrap_or_default(),
+            aside: read(kept.join("aside.json")),
+            kept,
             asked: None,
         };
         store.refresh();
@@ -276,8 +300,18 @@ impl Store {
                 false => self.aside.remove(&Aside::of(item)),
             };
         }
-        let file = self.folder.join("aside.json");
-        fs::write(file.with_extension("new"), serde_json::to_vec(&self.aside)?)?;
+        self.keep("aside.json", &self.aside)
+    }
+
+    pub fn choose(&mut self, choices: Choices) -> io::Result<()> {
+        self.choices = choices;
+        self.keep("look.json", &self.choices)
+    }
+
+    fn keep(&self, name: &str, what: &impl Serialize) -> io::Result<()> {
+        fs::create_dir_all(&self.kept)?;
+        let file = self.kept.join(name);
+        fs::write(file.with_extension("new"), serde_json::to_vec(what)?)?;
         fs::rename(file.with_extension("new"), file)
     }
 }
