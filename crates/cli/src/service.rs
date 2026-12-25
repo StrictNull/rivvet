@@ -156,6 +156,15 @@ mod tests {
     fn paths_cannot_add_settings() {
         let text = launchd("/a & b/<string>x", "/log");
         assert!(text.contains("<string>/a &amp; b/&lt;string&gt;x</string>"), "{text}");
+        // The system's own check of the file.
+        #[cfg(target_os = "macos")]
+        {
+            let file = std::env::temp_dir().join(format!("lockline-{}.plist", std::process::id()));
+            fs::write(&file, &text).unwrap();
+            let checked = run("/usr/bin/plutil", &["-lint", file.to_str().unwrap()]);
+            fs::remove_file(&file).unwrap();
+            assert_eq!(checked, Ok(()));
+        }
         assert!(
             systemd("/a b/100%")
                 .unwrap()
