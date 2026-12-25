@@ -325,6 +325,9 @@ fn advice(finding: &Finding) -> String {
         .iter()
         .filter(|(.., issue)| issue.kind != Kind::Notice)
         .count();
+    if of == 0 {
+        return "look for a newer version, or for another package".into();
+    }
     let solves = |update: &Update| match update.solves {
         all if all == of => format!("{}, which solves {}", update.to, count(of, "issue")),
         some => format!("{}, which solves {some} of {of} issues", update.to),

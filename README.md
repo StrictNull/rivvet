@@ -22,6 +22,7 @@ The first run fetches the lists, about 230 MB, and keeps 40 MB of them. Run `loc
 - It never runs the code it looks at.
 - It never sends the names of your packages. It fetches the full lists and compares here.
 - It never changes a project.
+- It only knows that a crate was withdrawn from crates.io when Cargo has looked at that crate on this computer. Asking crates.io would tell others what you use.
 - "No known issue" does not mean safe. It means that nobody has reported one. At the end of each answer, Lockline says what it did not read.
 
 ## Build it
@@ -31,6 +32,7 @@ It is built and tested with Rust 1.100.
 ```
 cargo build --release
 cargo test --workspace
+fuzz/run.sh locks 60        # also: lockb, advisories
 ```
 
 | Folder | What it is |
@@ -38,6 +40,7 @@ cargo test --workspace
 | `crates/engine` | Reads lock files, compares versions and decides what comes first. No disk and no network |
 | `crates/cli` | The `lockline` program: finds the files, fetches the lists, shows the answer |
 | `crates/wasm` | The engine as WebAssembly, for the service |
+| `fuzz` | Throws broken files at the readers. Not a part of the program |
 
 ## Data
 
