@@ -1,0 +1,208 @@
+//! Packages that are on the disk already: `node_modules`, global tools and the caches of the package managers.
+
+use crate::scan::read;
+use lockline_engine::check::Place;
+use lockline_engine::{Ecosystem, Package, version};
+use rayon::prelude::*;
+use serde::Deserialize;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+#[derive(Deserialize)]
+struct Manifest {
+    name: String,
+    version: String,
+}
+
+/// The folders in a folder, without links. Empty when there is no such folder.
+fn folders(path: &Path) -> Vec<(String, PathBuf)> {
+    list(path, |kind| kind.is_dir())
+}
+
+fn files(path: &Path) -> Vec<(String, PathBuf)> {
+    list(path, |kind| kind.is_file())
+}
+
+fn list(path: &Path, wanted: impl Fn(fs::FileType) -> bool) -> Vec<(String, PathBuf)> {
+    let entries = fs::read_dir(path).into_iter().flatten().flatten();
+    let entries = entries.filter(|entry| entry.file_type().is_ok_and(&wanted));
+    entries
+        .filter_map(|entry| Some((entry.file_name().into_string().ok()?, entry.path())))
+        .collect()
+}
+
+/// Every package in a `node_modules`, also those that lie inside each other.
+pub fn modules(path: &Path) -> Vec<Package> {
+    let inside = |(name, path): &(String, PathBuf)| match name.as_str() {
+        // pnpm and Bun keep the real folders here, one for each version.
+        ".pnpm" | ".bun" => {
+            let versions = folders(path);
+            versions
+                .par_iter()
+                .flat_map(|(_, path)| modules(&path.join("node_modules")))
+                .collect()
+        }
+        _ if name.starts_with('.') => Vec::new(),
+        _ if name.starts_with('@') => folders(path).iter().flat_map(|(_, path)| package(path)).collect(),
+        _ => package(path),
+    };
+    folders(path).par_iter().flat_map(inside).collect()
+}
+
+fn package(path: &Path) -> Vec<Package> {
+    let mut found = modules(&path.join("node_modules"));
+    found.extend(manifest(&path.join("package.json")));
+    found
+}
+
+fn manifest(path: &Path) -> Option<Package> {
+    let manifest: Manifest = serde_json::from_str(&read(path).ok()?).ok()?;
+    Some(Package::new(Ecosystem::Npm, manifest.name, manifest.version))
+}
+
+/// Tools for the whole computer, and caches. Yarn's caches are not read yet.
+pub fn elsewhere(home: &Path) -> Vec<(PathBuf, Place, Vec<Package>)> {
+    let mut found = Vec::new();
+    let mut tools: Vec<PathBuf> = ["/usr/local/lib/node_modules", "/opt/homebrew/lib/node_modules"]
+        .map(PathBuf::from)
+        .into();
+    tools.push(home.join(".bun/install/global/node_modules"));
+    tools.push(home.join(".npm-global/lib/node_modules"));
+    let versions = folders(&home.join(".nvm/versions/node"));
+    tools.extend(versions.into_iter().map(|(_, path)| path.join("lib/node_modules")));
+    let pnpm = [home.join("Library/pnpm"), home.join(".local/share/pnpm")];
+    tools.extend(
+        pnpm.iter()
+            .flat_map(|path| folders(&path.join("global")))
+            .map(|(_, path)| path.join("node_modules")),
+    );
+    found.extend(
+        tools
+            .into_iter()
+            .map(|path| (path.clone(), Place::Global, modules(&path))),
+    );
+
+    let bun = home.join(".bun/install/cache");
+    found.push((bun.clone(), Place::Cache, bun_cache(&bun)));
+    let npm = home.join(".npm/_cacache");
+    found.push((npm.clone(), Place::Cache, npm_cache(&npm.join("index-v5"))));
+    let npx = home.join(".npm/_npx");
+    let runs = folders(&npx)
+        .iter()
+        .flat_map(|(_, path)| modules(&path.join("node_modules")))
+        .collect();
+    found.push((npx, Place::Cache, runs));
+    for path in pnpm
+        .iter()
+        .flat_map(|path| folders(&path.join("store")))
+        .map(|(_, path)| path)
+    {
+        found.push((path.clone(), Place::Cache, pnpm_store(&path)));
+    }
+    let cargo = home.join(".cargo/registry");
+    let crates = folders(&cargo.join("cache"))
+        .into_iter()
+        .flat_map(|(_, path)| files(&path))
+        .filter_map(|(name, _)| {
+            let (name, version) = split_file(name.strip_suffix(".crate")?)?;
+            Some(Package::new(Ecosystem::Crates, name, version))
+        });
+    found.push((cargo.clone(), Place::Cache, crates.collect()));
+    found.retain(|(.., packages)| !packages.is_empty());
+    found
+}
+
+/// `name-with-parts-1.0.0-rc.1` in two parts: the version starts at the first three numbers with dots between.
+fn split_file(text: &str) -> Option<(&str, &str)> {
+    let whole = |rest: &str| {
+        rest.split(['-', '+'])
+            .next()
+            .is_some_and(|numbers| numbers.split('.').count() == 3)
+    };
+    let mut parts = text.match_indices('-').map(|(at, _)| (&text[..at], &text[at + 1..]));
+    parts.find(|(_, rest)| whole(rest) && version::parse(rest).is_some())
+}
+
+/// Folders such as `name@1.0.0@@@1`, with those of a scope in a folder of their own.
+fn bun_cache(path: &Path) -> Vec<Package> {
+    let of = |scope: &str, name: &str| {
+        let (name, rest) = name.split_once('@').filter(|(name, _)| !name.is_empty())?;
+        let version = rest.split("@@").next()?;
+        version::parse(version)?;
+        Some(Package::new(Ecosystem::Npm, format!("{scope}{name}"), version))
+    };
+    let inside = |(name, path): (String, PathBuf)| -> Vec<Package> {
+        if name.starts_with('@') {
+            folders(&path)
+                .iter()
+                .filter_map(|(inner, _)| of(&format!("{name}/"), inner))
+                .collect()
+        } else {
+            of("", &name).into_iter().collect()
+        }
+    };
+    folders(path).into_iter().flat_map(inside).collect()
+}
+
+/// npm writes the address of everything it has downloaded.
+fn npm_cache(path: &Path) -> Vec<Package> {
+    let deep = |path: &Path| {
+        folders(path)
+            .into_iter()
+            .flat_map(|(_, path)| folders(&path))
+            .flat_map(|(_, path)| files(&path))
+    };
+    let files: Vec<PathBuf> = deep(path).map(|(_, path)| path).collect();
+    let packages = files
+        .par_iter()
+        .filter_map(|path| read(path).ok())
+        .flat_map_iter(|text| {
+            let addresses = text
+                .split("make-fetch-happen:request-cache:")
+                .skip(1)
+                .filter_map(|rest| from_address(rest.split('"').next()?));
+            addresses.collect::<Vec<_>>()
+        });
+    packages.collect()
+}
+
+/// `https://registry.npmjs.org/@scope/name/-/name-1.0.0.tgz`
+fn from_address(address: &str) -> Option<Package> {
+    let (name, file) = address.strip_prefix("https://registry.npmjs.org/")?.split_once("/-/")?;
+    let name = name.replace("%2f", "/").replace("%2F", "/");
+    let short = name.rsplit('/').next()?;
+    let version = file.strip_prefix(short)?.strip_prefix('-')?.strip_suffix(".tgz")?;
+    version::parse(version)?;
+    Some(Package::new(Ecosystem::Npm, name.clone(), version))
+}
+
+/// pnpm keeps one small file for each package version, in `index` or, before version 10, among the others.
+fn pnpm_store(path: &Path) -> Vec<Package> {
+    let index = [("index", ".json"), ("files", "-index.json")]
+        .into_iter()
+        .flat_map(|(part, end)| {
+            let all = folders(&path.join(part)).into_iter().flat_map(|(_, path)| files(&path));
+            all.filter(move |(name, _)| name.ends_with(end)).map(|(_, path)| path)
+        });
+    let index: Vec<PathBuf> = index.collect();
+    index.par_iter().filter_map(|path| manifest(path)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_names_that_caches_use() {
+        assert_eq!(split_file("wasm-bindgen-0.2.100"), Some(("wasm-bindgen", "0.2.100")));
+        assert_eq!(
+            split_file("toml-0.9.12+spec-1.1.0"),
+            Some(("toml", "0.9.12+spec-1.1.0"))
+        );
+        assert_eq!(split_file("a-2-b-1.0.0-rc.1"), Some(("a-2-b", "1.0.0-rc.1")));
+        let scoped = from_address("https://registry.npmjs.org/@a%2fb/-/b-1.0.0-rc.1.tgz").unwrap();
+        assert_eq!((scoped.name.as_str(), scoped.version.as_str()), ("@a/b", "1.0.0-rc.1"));
+        assert_eq!(from_address("https://registry.npmjs.org/react"), None);
+        assert_eq!(from_address("https://example.com/a/-/a-1.0.0.tgz"), None);
+    }
+}

@@ -1,0 +1,48 @@
+# Lockline
+
+Lockline tells you when a package you have becomes a risk, and what to do about it.
+
+It reads your lock files, `node_modules`, global tools and package caches, and compares every version with the public lists of harmful packages and known holes. Then it sorts what it finds into three levels: act now, plan it, and know about it.
+
+This is the first version. It reads npm, Bun, pnpm, Yarn and Cargo, and runs in the terminal.
+
+## Use it
+
+```
+lockline [folder]              what to do now. Without a folder: everything in your home folder
+lockline why <name> [folder]   where a package comes from, and who asked for it
+lockline check [folder]        for CI: fails on "act now"
+lockline update                gets the newest advisories
+```
+
+The first run fetches the lists, about 230 MB, and keeps 40 MB of them. Run `lockline update` when you want new ones.
+
+## What it does not do
+
+- It never runs the code it looks at.
+- It never sends the names of your packages. It fetches the full lists and compares here.
+- It never changes a project.
+- "No known issue" does not mean safe. It means that nobody has reported one. At the end of each answer, Lockline says what it did not read.
+
+## Build it
+
+It is built and tested with Rust 1.100.
+
+```
+cargo build --release
+cargo test --workspace
+```
+
+| Folder | What it is |
+|---|---|
+| `crates/engine` | Reads lock files, compares versions and decides what comes first. No disk and no network |
+| `crates/cli` | The `lockline` program: finds the files, fetches the lists, shows the answer |
+| `crates/wasm` | The engine as WebAssembly, for the service |
+
+## Data
+
+The advisories come from [OSV](https://osv.dev), which gathers the GitHub Advisory Database (CC BY 4.0), the RustSec Advisory Database (CC0) and the OpenSSF list of malicious packages (Apache 2.0). The list of holes that attackers use comes from [CISA](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) (CC0).
+
+## License
+
+MIT
