@@ -1,0 +1,10 @@
+n{ "lockfileVersion": 3, "packages": {
+        "": { "name": "app", "dependencies": { "web": "^1.0.0", "own": "github:a/own" }, "devDependencies": { "@a/tool": "^2.0.0" } },
+        "node_modules/web": { "version": "1.2.0", "dependencies": { "shared": "^3.0.0" } },
+        "node_modules/own": { "version": "git+ssh://git@github.com/a/own.git#abc" },
+        "node_modules/shared": { "version": "3.0.0" },
+        "node_modules/@a/tool": { "version": "2.1.0", "dev": true, "dependencies": { "shared": "^1.0.0" } },
+        "node_modules/@a/tool/node_modules/shared": { "version": "1.0.0", "dev": true }
+    } }
+%%%
+{ "name": "app", "dependencies": { "web": "^1.0.0" }, "devDependencies": { "@a/tool": "^2.0.0" } }

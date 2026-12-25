@@ -1,0 +1,13 @@
+b{
+      "lockfileVersion": 1,
+      "workspaces": { "": { "name": "app", "dependencies": { "web": "^1.0.0", "own": "github:a/own", }, "devDependencies": { "@a/tool": "^2.0.0", }, }, },
+      "packages": {
+        "@a/tool": ["@a/tool@2.1.0", "", { "dependencies": { "shared": "^1.0.0" } }, "sha512-,]=="],
+        "own": ["own@github:a/own#abc", {}, "a-own-abc"],
+        "shared": ["shared@3.0.0", "", {}, "sha512-x"],
+        "web": ["web@1.2.0", "", { "dependencies": { "shared": "^3.0.0" } }, "sha512-x"],
+        "@a/tool/shared": ["shared@1.0.0", "", {}, "sha512-x"],
+      }
+    }
+%%%
+{ "name": "app", "dependencies": { "web": "^1.0.0" }, "devDependencies": { "@a/tool": "^2.0.0" } }

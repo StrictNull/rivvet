@@ -2,7 +2,7 @@
 
 use crate::{Ecosystem::Crates, graph::Graph};
 use serde::Deserialize;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use toml::{Table, Value};
 
 #[derive(Deserialize)]
@@ -24,13 +24,13 @@ struct Entry {
 pub fn read(text: &str, manifests: &[String]) -> Result<Graph, String> {
     let lock: Lock = toml::from_str(text).map_err(|error| error.message().to_string())?;
     let mut graph = Graph::default();
-    let mut places: HashMap<&str, Vec<(&str, usize)>> = HashMap::new();
+    let mut places: HashMap<&str, BTreeMap<&str, usize>> = HashMap::new();
     let mut own = Vec::new();
     for entry in &lock.package {
         match entry.source.as_deref() {
             Some(source) if source.contains("crates.io") => {
                 let package = graph.add(Crates, &entry.name, &entry.version);
-                places.entry(&entry.name).or_default().push((&entry.version, package));
+                places.entry(&entry.name).or_default().insert(&entry.version, package);
             }
             Some(_) => graph.unknown.push(entry.name.clone()),
             None => own.push(entry),
@@ -40,11 +40,10 @@ pub fn read(text: &str, manifests: &[String]) -> Result<Graph, String> {
     let find = |need: &str| {
         let mut parts = need.split(' ');
         let versions = places.get(parts.next()?)?;
-        let version = parts.next();
-        versions
-            .iter()
-            .find(|(have, _)| version.is_none_or(|version| version == *have))
-            .map(|(_, package)| *package)
+        match parts.next() {
+            Some(version) => versions.get(version).copied(),
+            None => versions.values().next().copied(),
+        }
     };
     let mut needs = graph.needs.clone();
     for entry in lock.package.iter().filter(|entry| entry.source.is_some()) {

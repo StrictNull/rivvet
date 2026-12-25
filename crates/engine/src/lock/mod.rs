@@ -9,7 +9,7 @@ mod yarn;
 
 use crate::graph::Graph;
 use serde::Deserialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -62,16 +62,28 @@ struct Lists {
     dev_dependencies: BTreeMap<String, String>,
     optional_dependencies: BTreeMap<String, String>,
     peer_dependencies: BTreeMap<String, String>,
+    /// npm and Bun each have their own way to say that a peer is optional.
+    peer_dependencies_meta: BTreeMap<String, Peer>,
+    optional_peers: Vec<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct Peer {
+    optional: bool,
 }
 
 impl Lists {
-    /// Everything it asks for, and whether that is only for development.
+    /// Everything it asks for, and whether that is only for development. An optional peer is not asked for:
+    /// the package only works together with it when somebody else has brought it.
     fn asked(&self) -> impl Iterator<Item = (&str, &str, bool)> {
-        let ships = [&self.dependencies, &self.optional_dependencies, &self.peer_dependencies];
-        let ships = ships
-            .into_iter()
-            .flatten()
-            .map(|(name, range)| (name.as_str(), range.as_str(), false));
+        let optional = |name: &String| {
+            self.optional_peers.contains(name)
+                || self.peer_dependencies_meta.get(name).is_some_and(|peer| peer.optional)
+        };
+        let peers = self.peer_dependencies.iter().filter(move |(name, _)| !optional(name));
+        let ships = self.dependencies.iter().chain(&self.optional_dependencies).chain(peers);
+        let ships = ships.map(|(name, range)| (name.as_str(), range.as_str(), false));
         ships.chain(
             self.dev_dependencies
                 .iter()
@@ -89,4 +101,38 @@ fn split_spec(spec: &str) -> Option<(&str, &str)> {
 /// Versions from a registry start with a number. Others are git addresses, folders and so on.
 fn from_registry(version: &str) -> bool {
     version.starts_with(|first: char| first.is_ascii_digit())
+}
+
+/// Packages that lie in folders, and are found from the folder of the one that needs them, as Node does it:
+/// first there, then in every folder above.
+#[derive(Default)]
+struct Places<'a> {
+    folders: HashMap<&'a str, usize>,
+    packages: HashMap<(usize, &'a str), usize>,
+}
+
+impl<'a> Places<'a> {
+    fn add(&mut self, folder: &'a str, name: &'a str, package: usize) {
+        let next = self.folders.len();
+        let folder = *self.folders.entry(folder).or_insert(next);
+        self.packages.insert((folder, name), package);
+    }
+
+    /// The folders to look in from here, the nearest first. Real paths are much shorter than the limits.
+    fn from(&self, path: &str) -> Result<Vec<usize>, String> {
+        if path.len() > 4096 || path.matches('/').count() > 100 {
+            return Err("a path in it is too long".into());
+        }
+        let above = std::iter::successors(Some(path), |path| match path.rsplit_once('/') {
+            Some((above, _)) => Some(above),
+            None => (!path.is_empty()).then_some(""),
+        });
+        Ok(above.filter_map(|folder| self.folders.get(folder).copied()).collect())
+    }
+
+    fn find(&self, folders: &[usize], name: &str) -> Option<usize> {
+        folders
+            .iter()
+            .find_map(|folder| self.packages.get(&(*folder, name)).copied())
+    }
 }

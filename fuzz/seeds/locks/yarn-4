@@ -1,0 +1,38 @@
+y__metadata:
+  version: 8
+  cacheKey: 10c0
+
+"@a/tool@npm:^2.0.0":
+  version: 2.1.0
+  resolution: "@a/tool@npm:2.1.0"
+  dependencies:
+    shared: "npm:^1.0.0"
+  languageName: node
+
+"app@workspace:.":
+  version: 0.0.0-use.local
+  resolution: "app@workspace:."
+  dependencies:
+    "@a/tool": "npm:^2.0.0"
+    web: "npm:^1.0.0"
+
+"own@git+https://github.com/a/own.git":
+  version: 1.0.0
+  resolution: "own@git+https://github.com/a/own.git#commit=abc"
+
+"shared@npm:^1.0.0":
+  version: 1.0.0
+  resolution: "shared@npm:1.0.0"
+
+"shared@npm:^3.0.0, shared@npm:^3.0.1":
+  version: 3.0.0
+  resolution: "shared@npm:3.0.0"
+
+"web@npm:^1.0.0":
+  version: 1.2.0
+  resolution: "web@npm:1.2.0"
+  dependencies:
+    shared: "npm:^3.0.0"
+
+%%%
+{ "name": "app", "dependencies": { "web": "^1.0.0" }, "devDependencies": { "@a/tool": "^2.0.0" } }

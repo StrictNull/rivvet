@@ -1,0 +1,34 @@
+plockfileVersion: '9.0'
+
+importers:
+
+  .:
+    dependencies:
+      web:
+        specifier: ^1.0.0
+        version: 1.2.0(shared@3.0.0)
+    devDependencies:
+      '@a/tool':
+        specifier: ^2.0.0
+        version: 2.1.0
+
+packages:
+
+  '@a/tool@2.1.0':
+    resolution: {integrity: sha512-x}
+
+snapshots:
+
+  '@a/tool@2.1.0':
+    dependencies:
+      shared: 1.0.0
+
+  own@https://codeload.github.com/a/own/tar.gz/abc: {}
+
+  shared@1.0.0: {}
+
+  shared@3.0.0: {}
+
+  web@1.2.0(shared@3.0.0):
+    dependencies:
+      shared: 3.0.0

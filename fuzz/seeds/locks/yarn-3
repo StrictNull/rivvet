@@ -1,0 +1,26 @@
+y# yarn lockfile v1
+
+
+"@a/tool@^2.0.0":
+  version "2.1.0"
+  resolved "https://registry.yarnpkg.com/@a/tool/-/tool-2.1.0.tgz#abc"
+  dependencies:
+    shared "^1.0.0"
+
+"own@git+https://github.com/a/own.git":
+  version "1.0.0"
+  resolved "git+https://github.com/a/own.git#abc"
+
+shared@^1.0.0:
+  version "1.0.0"
+
+"shared@>=2 <4", shared@^3.0.0:
+  version "3.0.0"
+
+web@^1.0.0:
+  version "1.2.0"
+  dependencies:
+    shared "^3.0.0"
+
+%%%
+{ "name": "app", "dependencies": { "web": "^1.0.0" }, "devDependencies": { "@a/tool": "^2.0.0" } }

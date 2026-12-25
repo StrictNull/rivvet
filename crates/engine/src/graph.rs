@@ -29,10 +29,7 @@ impl Graph {
     }
 
     pub fn ask(&mut self, package: usize, dev: bool) {
-        let direct = Direct { package, dev };
-        if !self.direct.contains(&direct) {
-            self.direct.push(direct);
-        }
+        self.direct.push(Direct { package, dev });
     }
 
     /// For each package, whether only development needs it. When the lock file does not say, the answer is no:
@@ -47,40 +44,64 @@ impl Graph {
             .collect()
     }
 
-    /// The shortest way from something the project asked for to this package, both included.
-    pub fn way_to(&self, package: usize) -> Vec<usize> {
-        for dev in [false, true] {
-            let steps = self.steps(|direct| direct.dev == dev);
-            if steps[package].is_some() {
-                let mut way = vec![package];
-                while let Some(before) = steps[way[way.len() - 1]].filter(|before| *before != way[way.len() - 1]) {
-                    way.push(before);
-                }
-                way.reverse();
-                return way;
+    /// For each package, the shortest way to it from something the project asked for, both included. A way through
+    /// what ships comes before one through development. Of a way longer than `LONGEST_WAY` only the start and the end
+    /// are there, because a file can hold one so long that the ways would fill the memory.
+    pub fn ways(&self) -> Vec<Vec<usize>> {
+        let shipped = self.steps(|direct| !direct.dev);
+        let dev = self.steps(|direct| direct.dev);
+        let way = |package: usize| {
+            let steps = if shipped[package].is_some() { &shipped } else { &dev };
+            let mut way = vec![package];
+            let mut last = package;
+            while let Some(step) = steps[last].filter(|step| step.start != last) {
+                last = if way.len() < LONGEST_WAY - 1 {
+                    step.before
+                } else {
+                    step.start
+                };
+                way.push(last);
             }
-        }
-        vec![package]
+            way.reverse();
+            way
+        };
+        (0..self.packages.len()).map(way).collect()
     }
 
-    /// Walks out from some of the direct packages. Each package reached gets the one before it; the first ones get themselves.
-    fn steps(&self, from: impl Fn(&Direct) -> bool) -> Vec<Option<usize>> {
-        let mut before = vec![None; self.packages.len()];
+    /// Walks out from some of the direct packages.
+    fn steps(&self, from: impl Fn(&Direct) -> bool) -> Vec<Option<Step>> {
+        let mut steps: Vec<Option<Step>> = vec![None; self.packages.len()];
         let mut queue = VecDeque::new();
         for direct in self.direct.iter().filter(|direct| from(direct)) {
-            if before[direct.package].is_none() {
-                before[direct.package] = Some(direct.package);
+            if steps[direct.package].is_none() {
+                steps[direct.package] = Some(Step {
+                    before: direct.package,
+                    start: direct.package,
+                });
                 queue.push_back(direct.package);
             }
         }
         while let Some(package) = queue.pop_front() {
+            let Some(Step { start, .. }) = steps[package] else {
+                continue;
+            };
             for &next in &self.needs[package] {
-                if before[next].is_none() {
-                    before[next] = Some(package);
+                if steps[next].is_none() {
+                    steps[next] = Some(Step { before: package, start });
                     queue.push_back(next);
                 }
             }
         }
-        before
+        steps
     }
 }
+
+/// How a package was reached: from which one, and where the walk started.
+#[derive(Clone, Copy)]
+struct Step {
+    before: usize,
+    start: usize,
+}
+
+/// Longer than any way in a real project.
+pub const LONGEST_WAY: usize = 50;

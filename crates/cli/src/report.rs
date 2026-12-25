@@ -276,6 +276,12 @@ pub fn why(scan: &Scan, name: &str, home: &Path) {
     found.sort_by_key(|found| (found.place, &found.at));
     if found.is_empty() {
         out.line(&format!("I did not find {name}"));
+        if !scan.unread.is_empty() {
+            out.line(&format!(
+                "I could not read {}. lockline says which",
+                count(scan.unread.len(), "place")
+            ));
+        }
     }
     for one in found {
         out.strong(

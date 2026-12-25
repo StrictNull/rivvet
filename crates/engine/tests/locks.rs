@@ -1,6 +1,7 @@
 //! Every kind of lock file, about the same small project: it ships `web`, which needs `shared`,
 //! and uses `tool` for development, which needs an older `shared` of its own.
 
+use lockline_engine::graph::LONGEST_WAY;
 use lockline_engine::lock::{Kind, read};
 
 const MANIFEST: &str =
@@ -10,13 +11,9 @@ fn check(kind: Kind, text: &str, manifests: &[&str]) {
     let manifests: Vec<String> = manifests.iter().map(|text| text.to_string()).collect();
     let graph = read(kind, text, &manifests).unwrap();
     let dev = graph.dev_only();
-    let way = |package| -> Vec<String> {
-        graph
-            .way_to(package)
-            .iter()
-            .map(|&i| graph.packages[i].name.clone())
-            .collect()
-    };
+    let ways = graph.ways();
+    let way =
+        |package: usize| -> Vec<String> { ways[package].iter().map(|&i| graph.packages[i].name.clone()).collect() };
     let mut found: Vec<_> = graph
         .packages
         .iter()
@@ -300,6 +297,28 @@ fn cargo() {
     );
 }
 
+/// `@a/web` needs `web`. The two names end the same way, and the first must not be taken for the second.
+/// It can also work with `tool`, but does not need it.
+#[test]
+fn bun_names_that_end_the_same_way() {
+    let text = r#"{
+      "workspaces": { "": { "dependencies": { "@a/web": "1" }, "devDependencies": { "web": "1", "tool": "1" } } },
+      "packages": {
+        "@a/web": ["@a/web@1.0.0", "", { "peerDependencies": { "web": "1", "tool": "1" }, "optionalPeers": ["tool"] }, "sha512-x"],
+        "tool": ["tool@1.0.0", "", {}, "sha512-x"],
+        "web": ["web@1.0.0", "", {}, "sha512-x"],
+      }
+    }"#;
+    let graph = read(Kind::Bun, text, &[]).unwrap();
+    let names: Vec<_> = graph
+        .packages
+        .iter()
+        .map(|one| one.name.as_str())
+        .zip(graph.dev_only())
+        .collect();
+    assert_eq!(names, [("@a/web", false), ("tool", true), ("web", false)]);
+}
+
 /// A lock file can come from anybody. Broken ones give an error or an empty answer, and never a crash.
 #[test]
 fn broken_files() {
@@ -331,4 +350,54 @@ fn broken_files() {
         .collect::<String>();
     let _ = read(Kind::Yarn, &deep, &[]);
     let _ = read(Kind::Npm, &"{\"dependencies\":{\"a\":".repeat(5000), &[]);
+}
+
+/// Files that are made to take all the time or memory there is. Each one was a real problem once.
+#[test]
+fn hostile_files_are_quick() {
+    let started = std::time::Instant::now();
+    let many = |one: &dyn Fn(usize) -> String, comma: &str| (0..20_000).map(one).collect::<Vec<_>>().join(comma);
+
+    // One long chain. All the ways together would be 200 million steps.
+    let chain = many(
+        &|i| {
+            format!(
+                r#""node_modules/p{i}":{{"version":"1.0.0","dependencies":{{"p{}":"1"}}}}"#,
+                i + 1
+            )
+        },
+        ",",
+    );
+    let graph = read(
+        Kind::Npm,
+        &format!(r#"{{"packages":{{"":{{"dependencies":{{"p0":"1"}}}},{chain}}}}}"#),
+        &[],
+    )
+    .unwrap();
+    let ways = graph.ways();
+    let last = graph.packages.iter().position(|one| one.name == "p19999").unwrap();
+    assert_eq!(
+        (ways[last].len(), graph.packages[ways[last][0]].name.as_str()),
+        (LONGEST_WAY, "p0")
+    );
+
+    // A path of 100,000 folders, and many names to look for from there.
+    let needs = many(&|i| format!(r#""q{i}":"1""#), ",");
+    let deep = "a/".repeat(100_000);
+    let npm = format!(r#"{{"packages":{{"{deep}":{{"dependencies":{{{needs}}}}}}}}}"#);
+    assert!(read(Kind::Npm, &npm, &[]).unwrap_err().contains("too long"));
+    let bun = format!(r#"{{"packages":{{"{deep}b":["b@1.0.0","",{{"dependencies":{{{needs}}}}}]}}}}"#);
+    assert!(read(Kind::Bun, &bun, &[]).unwrap_err().contains("too long"));
+
+    let same = many(
+        &|i| {
+            format!(
+                "[[package]]\nname='p'\nversion='1.0.{i}'\nsource='crates.io'\ndependencies=['p 1.0.{}']",
+                i + 1
+            )
+        },
+        "\n",
+    );
+    assert_eq!(read(Kind::Cargo, &same, &[]).unwrap().packages.len(), 20_000);
+    assert!(started.elapsed().as_secs() < 20, "it took {:?}", started.elapsed());
 }

@@ -90,7 +90,7 @@ pub fn folder(path: &Path) -> Scan {
         };
         scan.projects += 1;
         scan.unknown.extend(graph.unknown.iter().cloned());
-        let dev = graph.dev_only();
+        let (dev, ways) = (graph.dev_only(), graph.ways());
         locked
             .entry(folder_of(path))
             .or_default()
@@ -101,10 +101,9 @@ pub fn folder(path: &Path) -> Scan {
                     package: package.clone(),
                     place: if dev[index] { Place::Dev } else { Place::Shipped },
                     at: folder_of(path).to_path_buf(),
-                    way: graph
-                        .way_to(index)
-                        .into_iter()
-                        .map(|step| graph.packages[step].name.clone())
+                    way: ways[index]
+                        .iter()
+                        .map(|&step| graph.packages[step].name.clone())
                         .collect(),
                 }
             }));

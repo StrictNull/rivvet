@@ -1,0 +1,32 @@
+[package]
+name = "lockline-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+# Not a part of the workspace, so nothing here comes along into Lockline.
+[workspace]
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+lockline-engine = { path = "../crates/engine" }
+serde_json = "1"
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "locks"
+path = "targets/locks.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "advisories"
+path = "targets/advisories.rs"
+test = false
+doc = false
