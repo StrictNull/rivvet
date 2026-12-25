@@ -5,6 +5,7 @@ use crate::eyes::Eyes;
 use crate::report::{self, Alert, Report, Told, count};
 use crate::{Options, data, scan};
 use lockline_engine::Ecosystem;
+use lockline_engine::shown::{self, Shown};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashSet};
 use std::fs::{self, File, TryLockError};
@@ -22,6 +23,8 @@ const DAY: u64 = 24 * HOUR;
 
 /// How often we look at the files we know, in seconds. Every fourth time we also look for new folders.
 const LOOK: u64 = 15;
+/// How often we look whether the app has asked for something.
+const STEP: u64 = 5;
 /// How long we wait to see whether a change is finished.
 const SOON: u64 = 5;
 /// How often we ask for new advisories.
@@ -48,12 +51,29 @@ struct Memory {
     unread: Vec<(PathBuf, String)>,
 }
 
-fn memory_file() -> Result<PathBuf, String> {
-    Ok(data::folder()?.join("watch.json"))
+/// What the desktop app shows.
+const REPORT: &str = "report.json";
+/// The app puts this file here to ask for a look at everything.
+const ASKED: &str = "look-now";
+
+/// The last report, unless another version of Lockline wrote it.
+fn read_shown() -> Result<Option<Shown>, String> {
+    let text = fs::read(data::folder()?.join(REPORT)).unwrap_or_default();
+    let shown = serde_json::from_slice(&text).ok();
+    Ok(shown.filter(|shown: &Shown| shown.format == shown::FORMAT))
 }
 
+fn save(name: &str, what: &impl Serialize) -> Result<(), String> {
+    let text = serde_json::to_vec(what).map_err(|error| error.to_string())?;
+    data::replace(&data::folder()?.join(name), |file| io::Write::write_all(file, &text))
+        .map_err(|error| format!("I cannot save {name}: {error}"))
+}
+
+/// What has been told.
+const MEMORY: &str = "watch.json";
+
 fn memory() -> Result<Memory, String> {
-    let text = fs::read(memory_file()?).unwrap_or_default();
+    let text = fs::read(data::folder()?.join(MEMORY)).unwrap_or_default();
     // When it is damaged we start again. The worst that can happen is that something is told twice.
     Ok(serde_json::from_slice(&text).unwrap_or_default())
 }
@@ -78,6 +98,7 @@ pub fn watch(home: &Path, options: &Options) -> Result<(), String> {
     let (mut full, mut news) = (0, 0);
     let mut changed = BTreeSet::new();
     let mut problem = String::new();
+    let asked = data::folder()?.join(ASKED);
     for turn in 0u64.. {
         let new = eyes.look(turn % 4 == 0);
         // An install changes many files. We wait until it is quiet, so that we do not read half of it.
@@ -113,7 +134,14 @@ pub fn watch(home: &Path, options: &Options) -> Result<(), String> {
             problem = new;
         }
         let wait = if changed.is_empty() { LOOK } else { SOON };
-        std::thread::sleep(Duration::from_secs(wait));
+        for _ in 0..wait / STEP {
+            std::thread::sleep(Duration::from_secs(STEP));
+            // Somebody is waiting for this one.
+            if fs::remove_file(&asked).is_ok() {
+                (full, news) = (0, 0);
+                break;
+            }
+        }
     }
     Ok(())
 }
@@ -183,6 +211,18 @@ pub fn round(home: &Path, folders: &[&str], options: &Options) -> Result<(), Str
             .iter()
             .filter(|(path, _)| path.is_dir() && !media.contains(path));
         let closed: Vec<(PathBuf, String)> = closed.cloned().collect();
+        let mut shown = Shown {
+            looked: memory.looked,
+            full: memory.looked,
+            advisories: data::asked()?,
+            closed: closed.clone(),
+            ..report.shown()
+        };
+        if !full && let Some(mut whole) = read_shown()? {
+            whole.update(&folders, shown);
+            shown = whole;
+        }
+        save(REPORT, &shown)?;
         let mut lines = Vec::new();
         let alerts = report.alerts(home);
         let first = memory.full == 0;
@@ -237,9 +277,7 @@ pub fn round(home: &Path, folders: &[&str], options: &Options) -> Result<(), Str
         }
         memory.news = news.number;
     }
-    let text = serde_json::to_vec(&memory).map_err(|error| error.to_string())?;
-    data::replace(&memory_file()?, |file| io::Write::write_all(file, &text))
-        .map_err(|error| format!("I cannot save what I have told you: {error}"))?;
+    save(MEMORY, &memory)?;
     updated
 }
 

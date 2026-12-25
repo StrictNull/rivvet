@@ -5,7 +5,7 @@ use lockline_engine::check::{Issue, Place};
 use lockline_engine::lock::{self, Kind};
 use lockline_engine::{Ecosystem, Package};
 use rayon::prelude::*;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -26,6 +26,8 @@ pub struct Found {
 pub struct Scan {
     pub found: Vec<Found>,
     pub projects: usize,
+    /// The folders with a lock file that could be read.
+    pub folders: BTreeSet<PathBuf>,
     /// What could not be read, and why.
     pub unread: Vec<(PathBuf, String)>,
     /// Packages from git, folders or private registries.
@@ -114,6 +116,7 @@ fn without(path: &Path, skip: &[PathBuf]) -> Scan {
             }
         };
         scan.projects += 1;
+        scan.folders.insert(folder_of(path).to_path_buf());
         scan.unknown.extend(graph.unknown.iter().cloned());
         let (dev, ways) = (graph.dev_only(), graph.ways());
         locked
@@ -210,6 +213,7 @@ impl Scan {
     pub fn join(mut self, other: Scan) -> Scan {
         self.found.extend(other.found);
         self.projects += other.projects;
+        self.folders.extend(other.folders);
         self.unread.extend(other.unread);
         self.unknown.extend(other.unknown);
         self.tidy()

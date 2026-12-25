@@ -19,6 +19,10 @@ lockline watch on|off|status   the same in the background, also after a restart
 
 The first run fetches the lists, about 230 MB, and keeps 40 MB of them. After that it only fetches what has changed, at most once a day, or every 15 minutes with `lockline watch`.
 
+## The desktop app
+
+`app/scripts/bundle.sh` builds `app/target/Lockline.app` for macOS. It puts a padlock in the menu bar, with a panel that shows what `lockline watch` has found. It needs Lockline to watch, and has a button to turn that on.
+
 ## What it does not do
 
 - It never runs the code it looks at.
@@ -43,6 +47,7 @@ fuzz/run.sh locks 60        # also: lockb, advisories
 | `crates/cli` | The `lockline` program: finds the files, fetches the lists, shows the answer |
 | `crates/lists` | The signed lists: how they look, how to make them and how to check them. Not in use yet |
 | `crates/wasm` | The engine as WebAssembly, for the service |
+| `app` | The desktop app for macOS. A workspace of its own, so its parts never come into the terminal tool |
 | `fuzz` | Throws broken files at the readers. Not a part of the program |
 
 ## Data

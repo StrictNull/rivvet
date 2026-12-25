@@ -267,3 +267,26 @@ fn says_which_folders_are_closed() {
     let text = place.run_at(&["watch-round", "--full"]).1;
     assert!(text.starts_with("Act now: web"), "{text}");
 }
+
+/// The app only reads this file. A look at one folder must not lose the others.
+#[test]
+fn writes_what_the_app_shows() {
+    let place = Place::new("writes_what_the_app_shows");
+    place.write("app/package-lock.json", &LOCK.replace("VERSION", "1.0.0"));
+    place.write("other/package-lock.json", &LOCK.replace("VERSION", "1.0.0"));
+    let shown = || fs::read_to_string(place.0.join("data/report.json")).unwrap();
+    place.run_at(&["watch-round", "--full"]);
+    let text = shown();
+    assert_eq!(text.matches(r#""level":"act-now""#).count(), 2, "{text}");
+    assert!(
+        text.contains(r#""advice":"update to 1.5.0, which solves 1 issue""#),
+        "{text}"
+    );
+
+    let app = place.0.join("app");
+    place.write("app/package-lock.json", &LOCK.replace("VERSION", "1.5.0"));
+    place.run_at(&["watch-round", app.to_str().unwrap()]);
+    let text = shown();
+    assert_eq!(text.matches(r#""level":"act-now""#).count(), 1, "{text}");
+    assert!(text.contains("app\"") && text.contains("other\""), "{text}");
+}

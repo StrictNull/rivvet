@@ -5,6 +5,7 @@ use crate::scan::{Found, Scan};
 use lockline_engine::advisory::Kind;
 use lockline_engine::check::{self, Issue, Level, Update};
 use lockline_engine::severity::Severity;
+use lockline_engine::shown::{self, Item, Shown};
 use lockline_engine::{Ecosystem, Package};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -129,6 +130,40 @@ impl<'a> Report<'a> {
             }
         };
         packages.into_iter().map(alert).collect()
+    }
+
+    /// The same for the desktop app, which only gets what somebody can do something about.
+    pub fn shown(&self) -> Shown {
+        let item = |finding: &Finding| {
+            let (_, reason, issue) = finding.issues[0];
+            let ids = finding.issues.iter().filter(|(level, ..)| *level == finding.level);
+            Item {
+                package: finding.found.package.clone(),
+                level: finding.level,
+                place: finding.found.place,
+                at: finding.found.at.clone(),
+                way: finding.found.way.iter().map(|name| plain(name)).collect(),
+                ids: ids.filter_map(|(.., issue)| issue.ids.first().cloned()).collect(),
+                harmful: issue.kind == Kind::Harmful,
+                severity: issue.severity,
+                summary: plain(&issue.summary),
+                reason: reason.into(),
+                advice: advice(finding),
+            }
+        };
+        let (later, now): (Vec<_>, Vec<_>) = self
+            .findings
+            .iter()
+            .partition(|finding| finding.level == Level::KnowAboutIt);
+        let versions: BTreeSet<&Package> = self.scan.found.iter().map(|found| &found.package).collect();
+        Shown {
+            format: shown::FORMAT,
+            packages: versions.len(),
+            projects: self.scan.folders.clone(),
+            items: now.into_iter().map(item).collect(),
+            later: later.len(),
+            ..Shown::default()
+        }
     }
 
     /// How many packages are worth planning an update for.

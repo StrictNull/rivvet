@@ -6,6 +6,7 @@ pub mod check;
 pub mod graph;
 pub mod lock;
 pub mod severity;
+pub mod shown;
 pub mod version;
 
 use serde::{Deserialize, Serialize};
