@@ -1,5 +1,15 @@
 rivvet reads your lock files, `node_modules`, global tools and package caches. It compares every version with the public lists of harmful packages and known holes, and says what to do first.
 
+## Get it
+
+There is no download yet. With [Rust](https://rustup.rs) 1.100 you can build the terminal tool from the code:
+
+```
+cargo install --git https://github.com/StrictNull/rivvet rivvet --locked
+```
+
+For the app on macOS, get [the code](https://github.com/StrictNull/rivvet) and run `app/scripts/bundle.sh`. It makes `app/target/rivvet.app`, with the terminal tool inside.
+
 ## Take a look
 
 ```

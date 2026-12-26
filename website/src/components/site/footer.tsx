@@ -23,13 +23,11 @@ export function Footer() {
               Guide
             </Link>
           </li>
-          {CODE && (
-            <li>
-              <Link variant="standalone" href={CODE}>
-                GitHub
-              </Link>
-            </li>
-          )}
+          <li>
+            <Link variant="standalone" href={CODE}>
+              GitHub
+            </Link>
+          </li>
           <li>
             <Link variant="standalone" href={STRICTNULL}>
               StrictNull

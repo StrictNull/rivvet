@@ -2,7 +2,7 @@ import { Link as RouterLink } from "@tanstack/react-router";
 import { Plate } from "@/components/home/plate";
 import { ByStrictNull } from "@/components/site/by-strictnull";
 import { ButtonLink } from "@/components/ui/button";
-import { CODE, STRICTNULL } from "@/lib/site";
+import { CODE } from "@/lib/site";
 
 export function Hero() {
   return (
@@ -17,17 +17,11 @@ export function Hero() {
           <ButtonLink size="lg" render={<RouterLink to="/guide" />}>
             Read the guide
           </ButtonLink>
-          {CODE ? (
-            <ButtonLink size="lg" variant="secondary" href={CODE}>
-              GitHub
-            </ButtonLink>
-          ) : (
-            <ButtonLink size="lg" variant="secondary" href={`${STRICTNULL}/blog`}>
-              Follow the news
-            </ButtonLink>
-          )}
+          <ButtonLink size="lg" variant="secondary" href={CODE}>
+            GitHub
+          </ButtonLink>
         </div>
-        {!CODE && <p className="mt-stack-md text-body-sm text-muted-foreground">rivvet is not out yet. The app and the terminal tool will be free and open source.</p>}
+        <p className="mt-stack-md max-w-reading text-body-sm text-muted-foreground">Free and open source. There is no download yet, so for now you build it from the code.</p>
       </div>
       <Plate />
     </section>

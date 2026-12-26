@@ -2,5 +2,4 @@
 export const SITE = "https://rivvet.strictnull.dev";
 export const STRICTNULL = "https://strictnull.dev";
 
-/** Where the code is. Leave it empty until the repository is public: the pages say that rivvet is not out yet then. */
-export const CODE = "";
+export const CODE = "https://github.com/StrictNull/rivvet";
