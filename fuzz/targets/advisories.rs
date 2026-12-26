@@ -2,8 +2,8 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use assay_engine::advisory::{Advisory, Kind};
-use assay_engine::check::{Place, issues, level, updates};
+use rivvet_engine::advisory::{Advisory, Kind};
+use rivvet_engine::check::{Place, issues, level, updates};
 
 fuzz_target!(|text: &str| {
     let Some((version, record)) = text.split_once('\n') else {

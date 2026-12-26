@@ -1,8 +1,8 @@
 //! Every kind of lock file, about the same small project: it ships `web`, which needs `shared`,
 //! and uses `tool` for development, which needs an older `shared` of its own.
 
-use assay_engine::graph::LONGEST_WAY;
-use assay_engine::lock::{Kind, read};
+use rivvet_engine::graph::LONGEST_WAY;
+use rivvet_engine::lock::{Kind, read};
 
 const MANIFEST: &str =
     r#"{ "name": "app", "dependencies": { "web": "^1.0.0" }, "devDependencies": { "@a/tool": "^2.0.0" } }"#;

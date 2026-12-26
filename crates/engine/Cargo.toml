@@ -1,5 +1,5 @@
 [package]
-name = "assay-engine"
+name = "rivvet-engine"
 description = "Reads lock files, matches packages with advisories, and says what comes first"
 version.workspace = true
 edition.workspace = true

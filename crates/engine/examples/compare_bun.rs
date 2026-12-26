@@ -1,6 +1,6 @@
 //! Compares a `bun.lockb` with what Bun itself reads from it, written with `bun bun.lockb > yarn.lock`:
 //! cargo run --example compare_bun -- folder/with/both
-use assay_engine::lock::{Kind, read};
+use rivvet_engine::lock::{Kind, read};
 use std::collections::BTreeSet;
 
 fn main() {

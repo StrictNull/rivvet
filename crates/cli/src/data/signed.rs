@@ -1,9 +1,9 @@
 //! Gets the signed lists from StrictNull. They are twenty times smaller than the ones from OSV, and nobody on the way
-//! can change them. Assay reads from OSV itself as long as there is no key here.
+//! can change them. rivvet reads from OSV itself as long as there is no key here.
 
 use super::{Changes, State, changes_file, list, replace};
-use assay_engine::Ecosystem;
-use assay_lists::{Index, LARGEST};
+use rivvet_engine::Ecosystem;
+use rivvet_lists::{Index, LARGEST};
 use std::collections::BTreeSet;
 use std::fs;
 use std::io;
@@ -21,7 +21,7 @@ pub fn update(
     keys: &[[u8; 32]],
     get: impl Fn(&str, u64) -> Result<Vec<u8>, String>,
 ) -> Result<(), String> {
-    let index = Index::open(&get(assay_lists::INDEX, 1024 * 1024)?, keys)?;
+    let index = Index::open(&get(rivvet_lists::INDEX, 1024 * 1024)?, keys)?;
     if index.made < state.made {
         return Err("The server gave me older lists than the ones I have, so I kept mine".into());
     }
@@ -100,8 +100,8 @@ pub fn leave(folder: &Path, state: &mut State) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use assay_lists::List;
     use ring::signature::{Ed25519KeyPair, KeyPair};
+    use rivvet_lists::List;
     use std::cell::RefCell;
     use std::collections::{BTreeMap, HashSet};
     use std::io::Write;
@@ -127,13 +127,13 @@ mod tests {
                 files.insert(list.file(), packer.finish().unwrap());
                 index.lists.insert(name.into(), list);
             }
-            files.insert(assay_lists::INDEX.into(), index.sign(&self.1).unwrap());
+            files.insert(rivvet_lists::INDEX.into(), index.sign(&self.1).unwrap());
         }
     }
 
     #[test]
     fn takes_new_lists_and_never_older_ones() {
-        let folder = std::env::temp_dir().join(format!("assay-signed-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("rivvet-signed-{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(&folder).unwrap();
         let key = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).unwrap();

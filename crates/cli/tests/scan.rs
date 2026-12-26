@@ -42,11 +42,11 @@ impl Place {
 
     /// In everything below the home folder, which is a made-up one.
     fn run_at(&self, words: &[&str]) -> (Option<i32>, String) {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_assay"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_rivvet"));
         command
             .args(words)
             .arg("--offline")
-            .env("ASSAY_DATA", self.0.join("data"))
+            .env("RIVVET_DATA", self.0.join("data"))
             .env("HOME", &self.0);
         let Output { status, stdout, stderr } = command.output().unwrap();
         (
@@ -186,7 +186,7 @@ fn tells_once() {
     // The first time there is one line, however much there is.
     let text = round(&["--full"]);
     assert!(
-        text.starts_with("Assay is watching: 1 package to look at now"),
+        text.starts_with("rivvet is watching: 1 package to look at now"),
         "{text}"
     );
     assert_eq!(round(&["--full"]), "");

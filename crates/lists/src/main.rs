@@ -1,9 +1,9 @@
-//! Makes the signed lists that Assay reads. It is for whoever serves them, and not a part of Assay.
+//! Makes the signed lists that rivvet reads. It is for whoever serves them, and not a part of rivvet.
 
-use assay_lists::{INDEX, Index, List, hex};
 use flate2::{Compression, write::GzEncoder};
 use ring::rand::SystemRandom;
 use ring::signature::{Ed25519KeyPair, KeyPair};
+use rivvet_lists::{INDEX, Index, List, hex};
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::Path;
@@ -11,10 +11,10 @@ use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const HELP: &str = "\
-assay-lists key <file>                   makes a new key, and shows the public part
-assay-lists make <data> <out> <key>      signs the lists that assay update put in <data>
+rivvet-lists key <file>                   makes a new key, and shows the public part
+rivvet-lists make <data> <out> <key>      signs the lists that rivvet update put in <data>
 
-Keep the key secret. Who has it can hide holes from everybody who uses Assay.";
+Keep the key secret. Who has it can hide holes from everybody who uses rivvet.";
 
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();

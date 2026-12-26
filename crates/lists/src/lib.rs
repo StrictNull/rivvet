@@ -2,7 +2,7 @@
 //! for each list, named after what is in it. So a list can never change without the signed file changing too, and
 //! somebody who controls the server or the network can not hide a hole or make one up.
 //!
-//! They can still keep new lists from us. That is why the signed file says when it was made, and Assay shows its
+//! They can still keep new lists from us. That is why the signed file says when it was made, and rivvet shows its
 //! age, and never goes back to an older one.
 
 use flate2::read::GzDecoder;
@@ -16,7 +16,7 @@ use std::io::Read;
 pub const INDEX: &str = "lists.json";
 
 /// Goes in front of what is signed, so that a signature for something else can never be used here.
-const PURPOSE: &[u8] = b"assay lists 1\n";
+const PURPOSE: &[u8] = b"rivvet lists 1\n";
 
 /// No real list is this large.
 pub const LARGEST: u64 = 1024 * 1024 * 1024;

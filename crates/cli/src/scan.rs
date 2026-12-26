@@ -1,10 +1,10 @@
 //! Finds the packages: in lock files, in `node_modules`, among global tools and in caches.
 
 use crate::{installed, progress};
-use assay_engine::check::{Issue, Place};
-use assay_engine::lock::{self, Kind};
-use assay_engine::{Ecosystem, Package};
 use rayon::prelude::*;
+use rivvet_engine::check::{Issue, Place};
+use rivvet_engine::lock::{self, Kind};
+use rivvet_engine::{Ecosystem, Package};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};

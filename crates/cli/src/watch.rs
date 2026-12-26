@@ -1,11 +1,11 @@
-//! `assay watch`. The program that stays on is small and only looks at dates. Each scan runs as a program of its
+//! `rivvet watch`. The program that stays on is small and only looks at dates. Each scan runs as a program of its
 //! own, so the system gets all the memory back afterwards.
 
 use crate::eyes::Eyes;
 use crate::report::{self, Alert, Report, Told, count};
 use crate::{Options, data, progress, scan};
-use assay_engine::Ecosystem;
-use assay_engine::shown::{self, Shown, Step};
+use rivvet_engine::Ecosystem;
+use rivvet_engine::shown::{self, Shown, Step};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashSet};
 use std::fs::{self, File, OpenOptions, TryLockError};
@@ -56,7 +56,7 @@ const REPORT: &str = "report.json";
 /// The app puts this file here to ask for a look at everything.
 const ASKED: &str = "look-now";
 
-/// The last report, unless another version of Assay wrote it.
+/// The last report, unless another version of rivvet wrote it.
 fn read_shown() -> Result<Option<Shown>, String> {
     let text = fs::read(data::folder()?.join(REPORT)).unwrap_or_default();
     let shown = serde_json::from_slice(&text).ok();
@@ -91,7 +91,7 @@ fn place() -> Result<File, String> {
 pub fn watch(home: &Path, options: &Options) -> Result<(), String> {
     let place = place()?;
     if place.try_lock().is_err() {
-        return Err("Assay watches already. See assay watch status".into());
+        return Err("rivvet watches already. See rivvet watch status".into());
     }
     // The app reads this to see whether the two understand each other.
     let _ = place.set_len(0).and_then(|()| write!(&place, "{}", shown::FORMAT));
@@ -246,8 +246,8 @@ pub fn round(home: &Path, folders: &[&str], options: &Options) -> Result<(), Str
         }
         if full && closed.iter().any(|one| !memory.unread.contains(one)) {
             let folders = count(closed.len(), "folder");
-            let text = format!("I cannot read {folders}, so nothing there is watched. Run assay watch status");
-            lines.push(("Assay does not see everything".into(), text));
+            let text = format!("I cannot read {folders}, so nothing there is watched. Run rivvet watch status");
+            lines.push(("rivvet does not see everything".into(), text));
         }
         if full {
             memory.names = names.collect();
@@ -274,7 +274,7 @@ pub fn round(home: &Path, folders: &[&str], options: &Options) -> Result<(), Str
             memory.summary = memory.looked;
             if memory.to_plan > 0 {
                 let text = format!(
-                    "{} worth an update when you have time. Run assay",
+                    "{} worth an update when you have time. Run rivvet",
                     count(memory.to_plan, "package")
                 );
                 lines.push(("This week".into(), text));
@@ -301,8 +301,8 @@ fn welcome(now: usize, plan: usize) -> (String, String) {
         now => format!("{} to look at now", count(now, "package")),
     };
     (
-        "Assay is watching".into(),
-        format!("{now}, and {} to plan. Run assay to see them", count(plan, "package")),
+        "rivvet is watching".into(),
+        format!("{now}, and {} to plan. Run rivvet to see them", count(plan, "package")),
     )
 }
 
@@ -327,7 +327,7 @@ fn new_alerts(alerts: &[Alert], told: &BTreeSet<Told>) -> Vec<(String, String)> 
         let rest = lines.split_off(MOST - 1).len();
         lines.push((
             "Act now".into(),
-            format!("{} more. Run assay to see them", count(rest, "package")),
+            format!("{} more. Run rivvet to see them", count(rest, "package")),
         ));
     }
     lines
@@ -349,7 +349,7 @@ fn notify(title: &str, text: &str) -> Result<(), String> {
         // Many Linux desktops read the text as a kind of HTML.
         let text = text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
         let mut command = Command::new("notify-send");
-        command.args(["--app-name=Assay", "--", &title, &text]);
+        command.args(["--app-name=rivvet", "--", &title, &text]);
         command
     };
     let output = command
@@ -368,9 +368,9 @@ pub fn status(home: &Path) -> Result<(), String> {
     println!(
         "{}",
         if running {
-            "Assay is on"
+            "rivvet is on"
         } else {
-            "Assay is not watching. Start with assay watch on"
+            "rivvet is not watching. Start with rivvet watch on"
         }
     );
     if crate::service::is_on(home) {

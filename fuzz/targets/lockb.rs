@@ -2,7 +2,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use assay_engine::lock::{Kind, read};
+use rivvet_engine::lock::{Kind, read};
 
 fuzz_target!(|file: &[u8]| {
     let Ok(graph) = read(Kind::Lockb, file, &[]) else {

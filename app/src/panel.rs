@@ -2,19 +2,19 @@
 
 use crate::look::Look;
 use crate::store::{Group, Store, Watch, address, ago, count, home, name, short};
-use assay_engine::Ecosystem;
-use assay_engine::check::Level;
-use assay_engine::shown::Item;
 use gpui::{
     Animation, AnimationExt, AnyElement, App, ClipboardItem, Context, Div, ElementId, Entity, FocusHandle, FontWeight,
     Hsla, Pixels, Role, SharedString, Stateful, Subscription, Task, Transformation, Window, actions, div, percentage,
     prelude::*, px, svg, transparent_black,
 };
+use rivvet_engine::Ecosystem;
+use rivvet_engine::check::Level;
+use rivvet_engine::shown::Item;
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::time::Duration;
 
-actions!(assay, [Close, Next, Previous]);
+actions!(rivvet, [Close, Next, Previous]);
 
 pub const WIDE: Pixels = px(400.);
 pub const HIGH: Pixels = px(620.);
@@ -98,8 +98,8 @@ impl Panel {
         let needs = store.needs_now();
         let title = match (&store.shown, needs) {
             (None, _) if store.is_first_look() => "Scanning your computer".to_string(),
-            (None, _) if store.watch == Watch::Old => "Restart Assay to see your packages".into(),
-            (None, _) => "Assay is off".into(),
+            (None, _) if store.watch == Watch::Old => "Restart rivvet to see your packages".into(),
+            (None, _) => "rivvet is off".into(),
             (_, 0) => "Nothing needs you now".into(),
             (_, 1) => "1 package needs you now".into(),
             (_, number) => format!("{number} packages need you now"),
@@ -252,9 +252,9 @@ impl Panel {
         };
         let (off, old, closed) = (
             match store.watch {
-                _ if store.turns_on() => Some(("Assay is starting", None)),
-                Watch::Off => Some(("Assay is not watching, so this can be out of date", Some("Turn on"))),
-                Watch::Old => Some(("Another version of Assay runs in the background", Some("Restart"))),
+                _ if store.turns_on() => Some(("rivvet is starting", None)),
+                Watch::Off => Some(("rivvet is not watching, so this can be out of date", Some("Turn on"))),
+                Watch::Old => Some(("Another version of rivvet runs in the background", Some("Restart"))),
                 _ => None,
             },
             store.is_old(),
@@ -282,7 +282,7 @@ impl Panel {
             );
         }
         if !closed.is_empty() {
-            let text = format!("Assay cannot read {}. Nothing there is watched", closed.join(", "));
+            let text = format!("rivvet cannot read {}. Nothing there is watched", closed.join(", "));
             notices.push(notice().child(div().min_w_0().child(text)).into_any_element());
         }
         if let Some(problem) = &store.problem {
@@ -650,7 +650,7 @@ impl Render for Panel {
             .key_context("Panel")
             .track_focus(&self.focus)
             .role(Role::Application)
-            .aria_label("Assay")
+            .aria_label("rivvet")
             .on_action(cx.listener(|this, _: &Close, window, cx| {
                 if this.in_settings {
                     this.in_settings = false;

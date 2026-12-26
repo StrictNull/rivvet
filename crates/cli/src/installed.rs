@@ -1,9 +1,9 @@
 //! Packages that are on the disk already: `node_modules`, global tools and the caches of the package managers.
 
 use crate::scan::read;
-use assay_engine::check::Place;
-use assay_engine::{Ecosystem, Package, version};
 use rayon::prelude::*;
+use rivvet_engine::check::Place;
+use rivvet_engine::{Ecosystem, Package, version};
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::fs::{self, File};
@@ -136,11 +136,11 @@ fn split_file(text: &str) -> Option<(&str, &str)> {
     parts.find(|(_, rest)| whole(rest) && version::parse(rest).is_some())
 }
 
-/// Folders such as `name@1.0.0@@@1`, with those of a scope in a folder of their own.
+/// Folders such as `name@1.0.0rivvet@1`, with those of a scope in a folder of their own.
 fn bun_cache(path: &Path) -> Vec<Package> {
     let of = |scope: &str, name: &str| {
         let (name, rest) = name.split_once('@').filter(|(name, _)| !name.is_empty())?;
-        let version = rest.split("@@").next()?;
+        let version = rest.split("rivvet").next()?;
         version::parse(version)?;
         Some(Package::new(Ecosystem::Npm, format!("{scope}{name}"), version))
     };

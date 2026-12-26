@@ -207,36 +207,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "assay-app"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "assay-engine",
- "async-channel",
- "gpui",
- "gpui_platform",
- "gpui_platform_apple",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-core-graphics",
- "objc2-foundation 0.3.2",
- "objc2-quartz-core 0.3.2",
- "serde",
- "serde_json",
- "tray-icon",
-]
-
-[[package]]
-name = "assay-engine"
-version = "0.1.0"
-dependencies = [
- "semver",
- "serde",
- "serde_json",
- "toml 1.2.3+spec-1.1.0",
-]
-
-[[package]]
 name = "async-channel"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4323,6 +4293,37 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47b34b781b31e5d73e9fbc8689c70551fd1ade9a19e3e28cfec8580a79290cc4"
 dependencies = [
  "bytemuck",
+]
+
+[[package]]
+name = "rivvet-app"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-channel",
+ "gpui",
+ "gpui_platform",
+ "gpui_platform_apple",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
+ "rivvet-engine",
+ "serde",
+ "serde_json",
+ "tray-icon",
+]
+
+[[package]]
+name = "rivvet-engine"
+version = "0.1.0"
+dependencies = [
+ "semver",
+ "serde",
+ "serde_json",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]

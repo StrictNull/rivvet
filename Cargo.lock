@@ -3,50 +3,6 @@
 version = 4
 
 [[package]]
-name = "assay"
-version = "0.1.0"
-dependencies = [
- "assay-engine",
- "assay-lists",
- "flate2",
- "rayon",
- "ring",
- "serde",
- "serde_json",
- "ureq",
- "zip",
-]
-
-[[package]]
-name = "assay-engine"
-version = "0.1.0"
-dependencies = [
- "semver",
- "serde",
- "serde_json",
- "toml",
-]
-
-[[package]]
-name = "assay-lists"
-version = "0.1.0"
-dependencies = [
- "flate2",
- "ring",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "assay-wasm"
-version = "0.1.0"
-dependencies = [
- "assay-engine",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "aws-lc-rs"
 version = "1.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -336,6 +292,50 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys",
+]
+
+[[package]]
+name = "rivvet"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "rayon",
+ "ring",
+ "rivvet-engine",
+ "rivvet-lists",
+ "serde",
+ "serde_json",
+ "ureq",
+ "zip",
+]
+
+[[package]]
+name = "rivvet-engine"
+version = "0.1.0"
+dependencies = [
+ "semver",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "rivvet-lists"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "ring",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "rivvet-wasm"
+version = "0.1.0"
+dependencies = [
+ "rivvet-engine",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

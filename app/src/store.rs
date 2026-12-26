@@ -1,9 +1,9 @@
-//! What the app knows. It comes from the files that `assay watch` writes. The app never opens a project.
+//! What the app knows. It comes from the files that `rivvet watch` writes. The app never opens a project.
 
 use crate::look::Choices;
-use assay_engine::Ecosystem;
-use assay_engine::check::Level;
-use assay_engine::shown::{self, Item, Progress, Shown};
+use rivvet_engine::Ecosystem;
+use rivvet_engine::check::Level;
+use rivvet_engine::shown::{self, Item, Progress, Shown};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, TryLockError};
@@ -39,7 +39,7 @@ pub enum Watch {
     Off,
     /// It has started, but has nothing to show yet.
     Starting,
-    /// It is from another version of Assay, and writes nothing that this app can read.
+    /// It is from another version of rivvet, and writes nothing that this app can read.
     Old,
 }
 
@@ -146,25 +146,25 @@ pub fn home() -> PathBuf {
 
 /// The same folder as the terminal tool.
 pub fn folder() -> PathBuf {
-    if let Some(folder) = std::env::var_os("ASSAY_DATA") {
+    if let Some(folder) = std::env::var_os("RIVVET_DATA") {
         return folder.into();
     }
     match std::env::var_os("XDG_CACHE_HOME") {
-        Some(cache) => PathBuf::from(cache).join("assay"),
-        None if cfg!(target_os = "macos") => home().join("Library/Caches/assay"),
-        None => home().join(".cache/assay"),
+        Some(cache) => PathBuf::from(cache).join("rivvet"),
+        None if cfg!(target_os = "macos") => home().join("Library/Caches/rivvet"),
+        None => home().join(".cache/rivvet"),
     }
 }
 
 /// Not beside the report: that is a cache, and people empty those.
 pub fn kept() -> PathBuf {
-    if let Some(folder) = std::env::var_os("ASSAY_DATA") {
+    if let Some(folder) = std::env::var_os("RIVVET_DATA") {
         return folder.into();
     }
     match std::env::var_os("XDG_CONFIG_HOME") {
-        Some(config) => PathBuf::from(config).join("assay"),
-        None if cfg!(target_os = "macos") => home().join("Library/Application Support/Assay"),
-        None => home().join(".config/assay"),
+        Some(config) => PathBuf::from(config).join("rivvet"),
+        None if cfg!(target_os = "macos") => home().join("Library/Application Support/rivvet"),
+        None => home().join(".config/rivvet"),
     }
 }
 

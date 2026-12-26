@@ -2,17 +2,17 @@ use crate::Assets;
 use crate::look::{Choices, Look, Strength, Theme};
 use crate::panel::{HIGH, Panel, WIDE};
 use crate::store::{Store, Watch, address, now};
-use assay_engine::check::{Level, Place};
-use assay_engine::severity::Severity;
-use assay_engine::shown::{FORMAT, Item, Progress, Shown, Step};
-use assay_engine::{Ecosystem, Package};
 use gpui::{AppContext, HeadlessAppContext, Rgba, WindowAppearance, black, size, transparent_black, white};
+use rivvet_engine::check::{Level, Place};
+use rivvet_engine::severity::Severity;
+use rivvet_engine::shown::{FORMAT, Item, Progress, Shown, Step};
+use rivvet_engine::{Ecosystem, Package};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 fn folder(name: &str) -> PathBuf {
-    let folder = std::env::temp_dir().join(format!("assay-app-{name}-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("rivvet-app-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).unwrap();
     folder
@@ -99,15 +99,15 @@ fn a_task_has_nothing_from_the_advisory() {
     assert_eq!(address("../x?y"), None);
 }
 
-/// Draws the panel. With ASSAY_PICTURES it saves what it drew, and ASSAY_DATA can give it a real report.
+/// Draws the panel. With RIVVET_PICTURES it saves what it drew, and RIVVET_DATA can give it a real report.
 #[cfg(target_os = "macos")]
 #[test]
 fn draws() {
-    let data = match std::env::var_os("ASSAY_DATA") {
+    let data = match std::env::var_os("RIVVET_DATA") {
         Some(folder) => PathBuf::from(folder),
         None => {
             store("draws", vec![item("web", "1.0.0", "/a", Level::ActNow, "GHSA-1")]);
-            std::env::temp_dir().join(format!("assay-app-draws-{}", std::process::id()))
+            std::env::temp_dir().join(format!("rivvet-app-draws-{}", std::process::id()))
         }
     };
     let text = Arc::new(gpui_platform_apple::AppleTextSystem::new());
@@ -134,7 +134,7 @@ fn draws() {
                     .pixels()
                     .any(|pixel| pixel != picture.get_pixel(0, picture.height() / 2))
             );
-            if let Some(folder) = std::env::var_os("ASSAY_PICTURES") {
+            if let Some(folder) = std::env::var_os("RIVVET_PICTURES") {
                 picture
                     .save(PathBuf::from(folder).join(format!("{name}-{open}.png")))
                     .unwrap();
@@ -261,7 +261,7 @@ fn shows_that_it_scans() {
             })
             .unwrap();
         let picture = cx.capture_screenshot(window.into()).unwrap();
-        if let Some(folder) = std::env::var_os("ASSAY_PICTURES") {
+        if let Some(folder) = std::env::var_os("RIVVET_PICTURES") {
             picture.save(PathBuf::from(folder).join(format!("{name}.png"))).unwrap();
         }
     };
@@ -283,4 +283,17 @@ fn shows_that_it_scans() {
     draw("old", WindowAppearance::Dark);
     drop(held);
     draw("off", WindowAppearance::Light);
+}
+
+/// Each state looks different without its colour or its movement.
+#[test]
+fn the_ring_says_what_is_going_on() {
+    use crate::tray::{Face, drawing};
+    let dark = |face| drawing(face).chunks(4).map(|point| u32::from(point[3])).sum::<u32>();
+    let (off, calm, needs) = (dark(Face::Faint), dark(Face::Calm), dark(Face::Dotted));
+    assert!(off * 2 < calm && calm * 11 < needs * 10, "{off} {calm} {needs}");
+    // It turns, and nothing else about it changes.
+    let (start, half) = (drawing(Face::Turning(0.)), drawing(Face::Turning(0.5)));
+    assert_ne!(start, half);
+    assert!(start.chunks(4).eq(half.chunks(4).rev()));
 }

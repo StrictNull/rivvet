@@ -3,9 +3,9 @@
 
 use super::{Change, DAY, State, changes, changes_file, folder, list, now, replace, signed, state};
 use crate::progress::{self, Counted};
-use assay_engine::Ecosystem;
-use assay_engine::advisory::Advisory;
 use rayon::prelude::*;
+use rivvet_engine::Ecosystem;
+use rivvet_engine::advisory::Advisory;
 use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
@@ -34,7 +34,7 @@ impl Web {
     fn new() -> Web {
         let config = ureq::Agent::config_builder()
             .https_only(true)
-            .user_agent("assay")
+            .user_agent("rivvet")
             .timeout_connect(Some(Duration::from_secs(20)));
         Web(config.build().into())
     }

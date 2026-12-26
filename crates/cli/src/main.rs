@@ -11,14 +11,14 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 const HELP: &str = "\
-Assay tells you when a package you have becomes a risk, and what to do about it.
+rivvet tells you when a package you have becomes a risk, and what to do about it.
 
-  assay [folder]              what to do now. Without a folder: everything in your home folder
-  assay why <name> [folder]   where a package comes from, and who asked for it
-  assay check [folder]        for CI: fails on \"act now\". Without a folder: this one
-  assay update                gets the newest advisories
-  assay watch                 stays on, and tells you when something new needs you now
-  assay watch on|off|status   the same in the background, also after a restart
+  rivvet [folder]              what to do now. Without a folder: everything in your home folder
+  rivvet why <name> [folder]   where a package comes from, and who asked for it
+  rivvet check [folder]        for CI: fails on \"act now\". Without a folder: this one
+  rivvet update                gets the newest advisories
+  rivvet watch                 stays on, and tells you when something new needs you now
+  rivvet watch on|off|status   the same in the background, also after a restart
 
   --all       also show what is only worth knowing
   --json      the full answer, for other programs
@@ -26,7 +26,7 @@ Assay tells you when a package you have becomes a risk, and what to do about it.
   --notify    with watch: also show alerts on the desktop
   --version
 
-Assay reads files. It never runs the code it looks at, and it never sends the names of your packages.";
+rivvet reads files. It never runs the code it looks at, and it never sends the names of your packages.";
 
 #[derive(Default)]
 struct Options {
@@ -51,8 +51,8 @@ fn main() -> ExitCode {
             "--full" => options.full = true,
             "--news" => options.news = true,
             "--help" | "-h" | "help" => return say(HELP),
-            "--version" | "-V" => return say(concat!("assay ", env!("CARGO_PKG_VERSION"))),
-            flag if flag.starts_with('-') => return fail(&format!("There is no option {flag}. Try assay --help")),
+            "--version" | "-V" => return say(concat!("rivvet ", env!("CARGO_PKG_VERSION"))),
+            flag if flag.starts_with('-') => return fail(&format!("There is no option {flag}. Try rivvet --help")),
             _ => options.words.push(argument),
         }
     }
@@ -75,18 +75,18 @@ fn run(options: &Options) -> Result<ExitCode, String> {
         ("watch", ["on"]) => return service::on(&home).map(|()| ExitCode::SUCCESS),
         ("watch", ["off"]) => return service::off(&home).map(|()| ExitCode::SUCCESS),
         ("watch", ["status"]) => return watch::status(&home).map(|()| ExitCode::SUCCESS),
-        ("watch", _) => return Err("I know assay watch, and on, off or status after it".into()),
+        ("watch", _) => return Err("I know rivvet watch, and on, off or status after it".into()),
         (watch::ROUND, folders) => return watch::round(&home, folders, options).map(|()| ExitCode::SUCCESS),
         _ => {}
     }
     let (name, folder) = match (command, rest) {
         ("why", [name]) => (Some(*name), None),
         ("why", [name, folder]) => (Some(*name), Some(*folder)),
-        ("why", _) => return Err("Which package? For example: assay why react".into()),
+        ("why", _) => return Err("Which package? For example: rivvet why react".into()),
         ("check", []) => (None, Some(".")),
         (_, []) => (None, None),
         (_, [folder]) => (None, Some(*folder)),
-        _ => return Err("One folder at a time. Try assay --help".into()),
+        _ => return Err("One folder at a time. Try rivvet --help".into()),
     };
     let mut scan = match folder {
         Some(folder) => {

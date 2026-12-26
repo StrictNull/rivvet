@@ -1,27 +1,27 @@
-# Assay
+# rivvet
 
-Assay tells you when a package you have becomes a risk, and what to do about it.
+rivvet tells you when a package you have becomes a risk, and what to do about it.
 
 It reads your lock files, `node_modules`, global tools and package caches, and compares every version with the public lists of harmful packages and known holes. Then it sorts what it finds into three levels: act now, plan it, and know about it.
 
-This is the first version. It reads npm, Bun, pnpm, Yarn and Cargo, and runs in the terminal. `assay watch` also shows alerts on the desktop.
+This is the first version. It reads npm, Bun, pnpm, Yarn and Cargo, and runs in the terminal. `rivvet watch` also shows alerts on the desktop.
 
 ## Use it
 
 ```
-assay [folder]              what to do now. Without a folder: everything in your home folder
-assay why <name> [folder]   where a package comes from, and who asked for it
-assay check [folder]        for CI: fails on "act now"
-assay update                gets the newest advisories
-assay watch                 stays on, and tells you when something new needs you now
-assay watch on|off|status   the same in the background, also after a restart
+rivvet [folder]              what to do now. Without a folder: everything in your home folder
+rivvet why <name> [folder]   where a package comes from, and who asked for it
+rivvet check [folder]        for CI: fails on "act now"
+rivvet update                gets the newest advisories
+rivvet watch                 stays on, and tells you when something new needs you now
+rivvet watch on|off|status   the same in the background, also after a restart
 ```
 
-The first run fetches the lists, about 230 MB, and keeps 40 MB of them. After that it only fetches what has changed, at most once a day, or every 15 minutes with `assay watch`.
+The first run fetches the lists, about 230 MB, and keeps 40 MB of them. After that it only fetches what has changed, at most once a day, or every 15 minutes with `rivvet watch`.
 
 ## The desktop app
 
-`app/scripts/bundle.sh` builds `app/target/Assay.app` for macOS. It puts a padlock in the menu bar, with a panel that shows what `assay watch` has found. It needs Assay to watch, and has a button to turn that on.
+`app/scripts/bundle.sh` builds `app/target/rivvet.app` for macOS. It puts a ring in the menu bar that pulses when something needs you now, with a panel that shows what `rivvet watch` has found. It needs rivvet to watch, and has a button to turn that on.
 
 ## What it does not do
 
@@ -29,7 +29,7 @@ The first run fetches the lists, about 230 MB, and keeps 40 MB of them. After th
 - It never sends the names of your packages. It fetches the full lists and compares here.
 - It never changes a project.
 - It only knows that a crate was withdrawn from crates.io when Cargo has looked at that crate on this computer. Asking crates.io would tell others what you use.
-- "No known issue" does not mean safe. It means that nobody has reported one. At the end of each answer, Assay says what it did not read.
+- "No known issue" does not mean safe. It means that nobody has reported one. At the end of each answer, rivvet says what it did not read.
 
 ## Build it
 
@@ -44,7 +44,7 @@ fuzz/run.sh locks 60        # also: lockb, advisories
 | Folder | What it is |
 |---|---|
 | `crates/engine` | Reads lock files, compares versions and decides what comes first. No disk and no network |
-| `crates/cli` | The `assay` program: finds the files, fetches the lists, shows the answer |
+| `crates/cli` | The `rivvet` program: finds the files, fetches the lists, shows the answer |
 | `crates/lists` | The signed lists: how they look, how to make them and how to check them. Not in use yet |
 | `crates/wasm` | The engine as WebAssembly, for the service |
 | `app` | The desktop app for macOS. A workspace of its own, so its parts never come into the terminal tool |

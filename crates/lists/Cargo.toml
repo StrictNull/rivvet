@@ -1,13 +1,13 @@
 [package]
-name = "assay-lists"
-description = "The signed lists of advisories that Assay reads: how they look, how to make them, and how to check them"
+name = "rivvet-lists"
+description = "The signed lists of advisories that rivvet reads: how they look, how to make them, and how to check them"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
-# All three are in Assay already, through the parts that speak HTTPS and read archives.
+# All three are in rivvet already, through the parts that speak HTTPS and read archives.
 [dependencies]
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 ring = "0.17"

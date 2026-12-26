@@ -3,9 +3,9 @@
 //!
 //! The question holds one list of packages, and only the advisories about those: never the whole database.
 
-use assay_engine::Package;
-use assay_engine::advisory::Advisory;
-use assay_engine::check::{self, Issue, Level, Place, Update};
+use rivvet_engine::Package;
+use rivvet_engine::advisory::Advisory;
+use rivvet_engine::check::{self, Issue, Level, Place, Update};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::collections::HashMap;

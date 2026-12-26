@@ -1,6 +1,6 @@
-use assay_engine::advisory::{Advisory, Kind, Until};
-use assay_engine::check::{Level, Place, issues, level, updates};
-use assay_engine::severity::Severity;
+use rivvet_engine::advisory::{Advisory, Kind, Until};
+use rivvet_engine::check::{Level, Place, issues, level, updates};
+use rivvet_engine::severity::Severity;
 use serde_json::{Value, json};
 
 fn osv(id: &str, aliases: Value, severity: &str, events: Value) -> Advisory {
