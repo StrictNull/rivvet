@@ -1,7 +1,6 @@
 import { Link as RouterLink } from "@tanstack/react-router";
 import { Ring } from "@/components/site/ring";
 import { ThemeSwitch } from "@/components/ui/theme-switch";
-import { STRICTNULL } from "@/lib/site";
 import { cn } from "@/lib/trueline";
 
 const item = "inline-flex min-h-target-min items-center rounded-sm text-label-lg underline-offset-4 outline-ring outline-offset-2 hover:underline focus-visible:outline-focus focus-visible:outline-solid pointer-coarse:min-h-target-touch";
@@ -21,9 +20,6 @@ export function Header() {
           <RouterLink to="/guide" className={item}>
             Guide
           </RouterLink>
-          <a href={STRICTNULL} className={item}>
-            StrictNull
-          </a>
           <ThemeSwitch variant="icon" />
         </nav>
       </div>
