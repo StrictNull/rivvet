@@ -1,0 +1,45 @@
+/* The text of a post. */
+@layer components {
+  .prose > * + * {
+    @apply mt-stack-md;
+  }
+  .prose > h2 {
+    @apply mt-12 text-title-md;
+  }
+  .prose > h2 + * {
+    @apply mt-3;
+  }
+  .prose ul {
+    @apply list-disc ps-6;
+  }
+  .prose li + li {
+    @apply mt-2;
+  }
+  .prose :not(pre) > code {
+    @apply rounded-sm bg-muted px-1 font-mono;
+  }
+  .prose pre {
+    @apply overflow-x-auto rounded-card bg-inverse p-inset-md text-code-md text-inverse-foreground;
+  }
+  .prose img {
+    @apply rounded-card border border-border;
+  }
+}
+@layer components {
+  .prose a {
+    @apply text-link underline underline-offset-4;
+  }
+  .prose table {
+    @apply w-full text-left;
+  }
+  .prose :is(th, td) {
+    @apply border-b border-border py-inset-cell pe-inset-md align-top;
+  }
+  .prose td:first-child {
+    @apply whitespace-nowrap font-bold;
+  }
+  .prose p > img {
+    /* The lower half of the settings is empty. */
+    @apply aspect-video w-full max-w-100 rounded-xl object-cover object-top;
+  }
+}

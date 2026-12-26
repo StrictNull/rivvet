@@ -1,0 +1,43 @@
+{
+  "name": "rivvet-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev --port 5400",
+    "build": "vite build",
+    "preview": "vite preview --port 5401",
+    "types": "tsc --noEmit",
+    "check": "trueline check",
+    "pictures": "build/pictures.sh"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.10.0",
+    "@fontsource-variable/schibsted-grotesk": "^6.0.0",
+    "@fontsource-variable/spline-sans-mono": "^6.0.0",
+    "@tanstack/react-router": "^1.172.1",
+    "@tanstack/react-start": "^1.170.3",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3"
+  },
+  "devDependencies": {
+    "@mdx-js/rollup": "^3",
+    "@strictnull/trueline": "^0.1.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/mdx": "^2",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "rehype-slug": "^6.0.0",
+    "remark-frontmatter": "^5.0.0",
+    "remark-gfm": "^4.0.1",
+    "remark-mdx-frontmatter": "^6.0.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.5"
+  }
+}

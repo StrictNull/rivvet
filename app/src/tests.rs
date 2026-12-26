@@ -114,11 +114,18 @@ fn draws() {
     let mut cx = HeadlessAppContext::with_platform(text, Arc::new(Assets), gpui_platform::current_headless_renderer);
     let looks = [("light", WindowAppearance::Light), ("dark", WindowAppearance::Dark)];
     for (name, appearance) in looks {
-        for open in ["", "web", "vite", "settings"] {
+        for open in ["", "web", "next", "settings"] {
             let data = data.clone();
             let window = cx
                 .open_window(size(WIDE, HIGH), |window, cx| {
-                    let store = cx.new(|_| Store::open(data.clone(), data));
+                    let store = cx.new(|_| {
+                        let mut store = Store::open(data.clone(), data);
+                        // Nothing watches the made-up projects, and a picture should show the app as it usually is.
+                        if std::env::var_os("RIVVET_PICTURES").is_some() {
+                            store.watch = Watch::On;
+                        }
+                        store
+                    });
                     cx.new(|cx| {
                         let mut panel = Panel::new(store, Some(Look::of(appearance, None)), window, cx);
                         panel.unfold(open, None);

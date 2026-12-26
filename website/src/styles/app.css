@@ -1,0 +1,25 @@
+@import "tailwindcss";
+@import "@fontsource-variable/schibsted-grotesk/wght.css";
+@import "@fontsource-variable/spline-sans-mono/wght.css";
+@import "../../design/trueline.css";
+@import "./prose.css";
+@import "./ring.css";
+
+@layer base {
+  :root,
+  .light {
+    color-scheme: light;
+  }
+  .dark {
+    color-scheme: dark;
+  }
+  html {
+    scroll-padding-top: 1.5rem;
+  }
+  body {
+    @apply bg-background text-foreground text-body-md;
+  }
+  ::selection {
+    @apply bg-selection text-selection-foreground;
+  }
+}

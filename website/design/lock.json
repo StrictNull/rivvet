@@ -1,0 +1,60 @@
+{
+  "version": "0.1.1",
+  "generated": {
+    ".claude/skills/trueline/SKILL.md": "576929aed039079a",
+    "DESIGN.md": "64e86eaaca6d4968",
+    "design/trueline.css": "d3a1f4fe8ee27302",
+    "src/lib/trueline.ts": "06ba0197034cf9cb"
+  },
+  "components": {
+    "badge": {
+      "version": "0.1.0",
+      "files": {
+        "design/contracts/badge.yaml": "5795a6703ce935b0",
+        "design/examples/badge.tsx": "18a4930f59ae8da3",
+        "src/components/ui/badge.tsx": "04cb575abbe631c2"
+      }
+    },
+    "button": {
+      "version": "0.1.0",
+      "files": {
+        "design/contracts/button.yaml": "81aa3be662d6a299",
+        "design/examples/button.tsx": "bb6d4866689b286d",
+        "src/components/ui/button.tsx": "e57c354bf4c71dae"
+      }
+    },
+    "link": {
+      "version": "0.1.0",
+      "files": {
+        "design/contracts/link.yaml": "32e7987b9e490044",
+        "design/examples/link.tsx": "c4a1ab3f971b5be1",
+        "src/components/ui/link.tsx": "b4cc5e10ae19d855"
+      }
+    },
+    "menu": {
+      "version": "0.1.0",
+      "files": {
+        "design/contracts/menu.yaml": "3c23c6bb57ecd638",
+        "design/examples/menu.tsx": "6e86f17f690e4a61",
+        "src/components/ui/menu.tsx": "10d557266eda7739"
+      }
+    },
+    "theme-switch": {
+      "version": "0.1.0",
+      "files": {
+        "design/contracts/theme-switch.yaml": "4f3d5002bbc669c0",
+        "design/examples/theme-switch.tsx": "023f3a9cd6ab89e3",
+        "src/components/ui/theme-switch.tsx": "fa12dd8be6f26008"
+      }
+    },
+    "toggle-group": {
+      "version": "0.1.0",
+      "files": {
+        "design/contracts/toggle-group.yaml": "dff7d0fb3fd80d82",
+        "design/examples/toggle-group.tsx": "8b7569eacc8e4b8d",
+        "src/components/ui/toggle-group.tsx": "8509d1b96466a521"
+      }
+    }
+  },
+  "recipe": { "code": "1", "version": "0.1.0" }
+}

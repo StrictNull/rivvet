@@ -1,0 +1,10 @@
+// How Cloudflare serves the site: only files, and no code on the server.
+{
+  "name": "rivvet",
+  "compatibility_date": "2026-12-25",
+  "assets": {
+    "directory": "./dist/client",
+    // Links have no slash at the end, so those addresses answer without a detour.
+    "html_handling": "drop-trailing-slash"
+  }
+}

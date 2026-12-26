@@ -1,0 +1,72 @@
+rivvet reads your lock files, `node_modules`, global tools and package caches. It compares every version with the public lists of harmful packages and known holes, and says what to do first.
+
+## Take a look
+
+```
+rivvet [folder]
+```
+
+Without a folder it looks at everything in your home folder. The first time it fetches the lists, about 230 MB, and keeps 40 MB of them. After that it only fetches what has changed.
+
+Add `--all` to also see what is only worth knowing, or `--json` for the full answer to another program.
+
+## Keep watching
+
+```
+rivvet watch on
+```
+
+It now runs in the background, also after a restart. It notices when a project changes, and asks for new advisories every 15 minutes. Each thing is told once. What can wait comes in one summary a week.
+
+`rivvet watch status` says when it last looked, and which folders it could not read. `rivvet watch off` turns it off.
+
+## Use the app
+
+The app for macOS puts a ring in the menu bar. It needs `rivvet watch`, and has a button to turn it on.
+
+- **Copy as a task** gives you a text for a colleague or an agent. It leaves out what the advisory says, because anybody can write an advisory, and an agent could take it for an instruction.
+- **Set aside** hides a package in the projects where it is now. It comes back when there is a new hole. You cannot set aside a package that is made to do harm.
+- **Appearance** has light, dark and glass.
+
+![The page Appearance in the app, with a choice of theme, liquid glass and how strong the glass is.](/app/settings-light.png)
+
+## Find out who asked for it
+
+```
+$ rivvet why jws
+jws 3.2.2 in ~/work/customer-portal
+  jsonwebtoken > jws, ships with the project
+```
+
+Most holes are in packages that you never chose. This shows which of your own packages brings it.
+
+## Check every build
+
+```
+rivvet check
+```
+
+It looks at the folder you are in, and ends with an error when something cannot wait. What only needs planning does not stop the build.
+
+Add `--offline` to use the lists that are already there.
+
+## What the levels mean
+
+| Level | When |
+|---|---|
+| Act now | A package that is made to do harm, or a hole that attackers use in a package your app ships |
+| Plan it | A serious hole with a fix, in a package your app ships. Also one that attackers use in a tool for development |
+| Know about it | Only for development, only in a cache, or no fix yet |
+
+The lock file decides what counts as shipped. It is not always right: a build tool can be on the list of a package that ships.
+
+## Where the lists come from
+
+The advisories come from [OSV](https://osv.dev). It gathers the GitHub Advisory Database, the RustSec Advisory Database and the list of malicious packages from OpenSSF. The holes that attackers use come from [CISA](https://www.cisa.gov/known-exploited-vulnerabilities-catalog).
+
+## What it cannot see
+
+- **Holes that nobody has reported.** "No known issue" does not mean safe.
+- **Other languages than JavaScript and Rust,** for now.
+- **Folders that macOS keeps closed.** rivvet tells you when it could not read one.
+- **Some crates that were withdrawn.** It only knows about those that Cargo has looked at on this computer. Asking crates.io would tell others what you use.

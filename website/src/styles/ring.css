@@ -1,0 +1,55 @@
+/* The ring moves like the one in the menu bar: it lights up, grows and fades, and rests until four seconds have gone. */
+@layer components {
+  .ring-wave {
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 0;
+    animation: ring-wave 4s infinite;
+  }
+  .ring-turn {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ring-turn 1s linear infinite;
+  }
+  .rivet-set {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rivet-set 200ms var(--ease-exit);
+  }
+}
+
+@keyframes ring-wave {
+  6% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  31% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+@keyframes ring-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* Somebody has just put it in: it comes from above, and lands. */
+@keyframes rivet-set {
+  from {
+    transform: scale(1.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring-wave,
+  .ring-turn,
+  .rivet-set {
+    animation: none;
+  }
+}

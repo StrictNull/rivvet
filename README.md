@@ -48,6 +48,7 @@ fuzz/run.sh locks 60        # also: lockb, advisories
 | `crates/lists` | The signed lists: how they look, how to make them and how to check them. Not in use yet |
 | `crates/wasm` | The engine as WebAssembly, for the service |
 | `app` | The desktop app for macOS. A workspace of its own, so its parts never come into the terminal tool |
+| `website` | The website, with its own README |
 | `fuzz` | Throws broken files at the readers. Not a part of the program |
 
 ## Data

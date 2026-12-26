@@ -1,0 +1,12 @@
+{
+  "name": "rivvet-website",
+  "command": "bunx trueline",
+  "targets": [
+    {
+      "adapter": "react-tailwind",
+      "components": "src/components/ui",
+      "css": "design/trueline.css",
+      "helper": "src/lib/trueline.ts"
+    }
+  ]
+}
