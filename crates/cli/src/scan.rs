@@ -75,6 +75,19 @@ pub fn locks(path: &Path) -> Scan {
     read_all(&tree)
 }
 
+/// Each `node_modules` that a lock file can bring back, with the folder of that lock file.
+pub fn installed(folder: &Path, home: &Path) -> Vec<(PathBuf, PathBuf)> {
+    let skip = if folder == home { media(home) } else { Vec::new() };
+    let tree = Tree::of(folder, &skip);
+    let locks = tree.locks.iter().filter(|(_, kind)| kind.manifest() == "package.json");
+    let owners: HashSet<&Path> = locks.map(|(path, _)| folder_of(path)).collect();
+    let with_owner = |modules: &PathBuf| {
+        let owner = modules.ancestors().skip(1).find(|folder| owners.contains(folder))?;
+        Some((modules.clone(), owner.to_path_buf()))
+    };
+    tree.modules.iter().filter_map(with_owner).collect()
+}
+
 /// The manifests with this name in the project that has its lock file in `at`.
 pub fn manifests(folder: &Path, at: &Path, name: &'static str) -> Vec<PathBuf> {
     let tree = Tree::of(folder, &[]);

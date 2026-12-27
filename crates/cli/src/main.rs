@@ -1,3 +1,4 @@
+mod clean;
 mod data;
 mod eyes;
 mod fix;
@@ -18,6 +19,7 @@ rivvet tells you when a package you have becomes a risk, and what to do about it
   rivvet [folder]              what to do now. Without a folder: everything in your home folder
   rivvet why <name> [folder]   where a package comes from, and who asked for it
   rivvet fix [folder]          closes holes, and asks first. Without a folder: this one
+  rivvet clean [folder]        old caches and forgotten node_modules, with sizes. You pick what goes
   rivvet check [folder]        for CI: fails on \"act now\". Without a folder: this one
   rivvet mcp                   answers agents that ask before they add a package
   rivvet update                gets the newest advisories
@@ -80,7 +82,9 @@ fn main() -> ExitCode {
 fn run(options: &Options) -> Result<ExitCode, String> {
     let words: Vec<&str> = options.words.iter().map(String::as_str).collect();
     let (command, rest) = match words.split_first() {
-        Some((&word @ ("why" | "check" | "fix" | "mcp" | "update" | "watch" | watch::ROUND), rest)) => (word, rest),
+        Some((&word @ ("why" | "check" | "clean" | "fix" | "mcp" | "update" | "watch" | watch::ROUND), rest)) => {
+            (word, rest)
+        }
         _ => ("", words.as_slice()),
     };
     if command == "update" {
@@ -111,6 +115,11 @@ fn run(options: &Options) -> Result<ExitCode, String> {
         let path = PathBuf::from(folder).canonicalize();
         path.map_err(|error| format!("I cannot open {folder}: {error}"))
     };
+    if command == "clean" {
+        let folder = folder.map(open).transpose()?;
+        clean::clean(folder.as_deref(), &home)?;
+        return Ok(ExitCode::SUCCESS);
+    }
     if let ("fix", Some(folder)) = (command, folder) {
         let choices = fix::Choices {
             only: options.only.as_deref(),
