@@ -7,7 +7,7 @@ const LATER = ["Python", "PHP", "Go", "Ruby", "Dart", "Swift", "Elixir and Erlan
 const LIMITS = [
   { name: "It only knows what is known", text: "“No known issue” means that nobody has reported one. It does not mean that the package is safe." },
   { name: "It closes one kind of door", text: "It does not stop phishing, stolen passwords or a break-in at a supplier." },
-  { name: "It never changes your project", text: "You get the version to go to, and you or your agent do the update." },
+  { name: "It asks before it changes anything", text: "Your own package manager does the update, with install scripts off. If a step does not help, rivvet puts the files back." },
   { name: "It never runs what it looks at", text: "It reads files. No code from a package starts because rivvet looked at it." },
 ];
 

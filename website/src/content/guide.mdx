@@ -50,6 +50,41 @@ jws 3.2.2 in ~/work/customer-portal
 
 Most holes are in packages that you never chose. This shows which of your own packages brings it.
 
+## Close the holes
+
+```
+rivvet fix
+```
+
+It shows which packages in this folder it can update, and asks before it changes anything. Then your own package manager updates the lock file, with install scripts off. After each step rivvet reads the lock file again. If the hole is still there, or something new is wrong, it puts the files back.
+
+Afterwards you install and test, as after any update.
+
+- **Large steps** can change how something works, so rivvet only takes them when you add `--large`.
+- **One package** at a time: `rivvet fix --only next`.
+- **npm, pnpm, Bun and Cargo** work. For Yarn it only shows the list.
+- **A package made to do harm** is never just updated. Remove it, and replace the keys it could read.
+
+Your package manager asks its registry for the new versions, as it always does. That is the only time a package name leaves your computer.
+
+## Clean up
+
+```
+rivvet clean
+```
+
+Lists the caches of your package managers, and `node_modules` in projects that nobody has touched for 90 days, with sizes. You pick what goes. All of it can be downloaded again.
+
+## Let your agent ask first
+
+`rivvet mcp` is a server for the Model Context Protocol. An agent can ask it about a package before it adds one, and about a whole project. It changes nothing. In Claude Code:
+
+```
+claude mcp add rivvet -- rivvet mcp
+```
+
+Other agents need the command `rivvet` with the argument `mcp`. The answers leave out what the advisories say, for the same reason as above.
+
 ## Check every build
 
 ```

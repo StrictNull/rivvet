@@ -1,0 +1,1 @@
+{ "name": "x", "dependencies": { "b": "1.0.0", "a": "^1.2.0" }, "devDependencies": {"a":"~1.2.3"}, "optionalDependencies": {"a":"1.2.3"} }

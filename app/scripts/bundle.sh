@@ -17,6 +17,7 @@ for size in 16 32 128 256 512; do
     sips -s format png -z $twice $twice assets/icon.svg --out "target/icon.iconset/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns target/icon.iconset -o "$app/Contents/Resources/icon.icns"
+python3 ../scripts/licences.py . "$app/Contents/Resources/Licences.txt"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

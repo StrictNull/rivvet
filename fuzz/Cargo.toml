@@ -36,3 +36,9 @@ name = "lockb"
 path = "targets/lockb.rs"
 test = false
 doc = false
+
+[[bin]]
+name = "manifest"
+path = "targets/manifest.rs"
+test = false
+doc = false
