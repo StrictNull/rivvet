@@ -303,6 +303,7 @@ dependencies = [
  "ring",
  "rivvet-engine",
  "rivvet-lists",
+ "semver",
  "serde",
  "serde_json",
  "ureq",

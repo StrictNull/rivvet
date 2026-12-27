@@ -68,34 +68,30 @@ pub fn folder(path: &Path) -> Scan {
     without(path, &[])
 }
 
+/// Only what the lock files say, without what is installed.
+pub fn locks(path: &Path) -> Scan {
+    let mut tree = Tree::of(path, &[]);
+    tree.modules.clear();
+    read_all(&tree)
+}
+
+/// The manifests with this name in the project that has its lock file in `at`.
+pub fn manifests(folder: &Path, at: &Path, name: &'static str) -> Vec<PathBuf> {
+    let tree = Tree::of(folder, &[]);
+    let own = tree.owned().remove(&(at.to_path_buf(), name));
+    own.into_iter().flatten().cloned().collect()
+}
+
 fn without(path: &Path, skip: &[PathBuf]) -> Scan {
-    let tree = Tree::of(path, skip);
+    read_all(&Tree::of(path, skip))
+}
+
+fn read_all(tree: &Tree) -> Scan {
     let mut scan = Scan {
         unread: tree.unread.clone(),
         ..Scan::default()
     };
-
-    // Each manifest belongs to the nearest lock file above it.
-    let owners: HashSet<(&Path, &str)> = tree
-        .locks
-        .iter()
-        .map(|(path, kind)| (folder_of(path), kind.manifest()))
-        .collect();
-    let owner = |from: &Path, manifest: &'static str| {
-        from.ancestors()
-            .find(|folder| owners.contains(&(*folder, manifest)))
-            .map(Path::to_path_buf)
-    };
-    let mut manifests: HashMap<(PathBuf, &str), Vec<&PathBuf>> = HashMap::new();
-    for path in &tree.manifests {
-        for name in ["package.json", "Cargo.toml"] {
-            if path.ends_with(name)
-                && let Some(folder) = owner(folder_of(path), name)
-            {
-                manifests.entry((folder, name)).or_default().push(path);
-            }
-        }
-    }
+    let manifests = tree.owned();
 
     let locks: Vec<_> = tree
         .locks
@@ -289,6 +285,27 @@ impl Tree {
             .map(|folder| Tree::of(folder, skip))
             .reduce(Tree::default, Tree::join)
             .join(tree)
+    }
+
+    /// The manifests of each project, by the folder of its lock file. Each one belongs to the nearest lock file above it.
+    fn owned(&self) -> HashMap<(PathBuf, &'static str), Vec<&PathBuf>> {
+        let owners: HashSet<(&Path, &str)> = self
+            .locks
+            .iter()
+            .map(|(path, kind)| (folder_of(path), kind.manifest()))
+            .collect();
+        let mut owned: HashMap<(PathBuf, &str), Vec<&PathBuf>> = HashMap::new();
+        for path in &self.manifests {
+            for name in ["package.json", "Cargo.toml"] {
+                let mut above = folder_of(path).ancestors();
+                if path.ends_with(name)
+                    && let Some(folder) = above.find(|folder| owners.contains(&(*folder, name)))
+                {
+                    owned.entry((folder.to_path_buf(), name)).or_default().push(path);
+                }
+            }
+        }
+        owned
     }
 
     fn join(mut self, other: Tree) -> Tree {

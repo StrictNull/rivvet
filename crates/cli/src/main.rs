@@ -1,5 +1,6 @@
 mod data;
 mod eyes;
+mod fix;
 mod installed;
 mod progress;
 mod report;
@@ -15,6 +16,7 @@ rivvet tells you when a package you have becomes a risk, and what to do about it
 
   rivvet [folder]              what to do now. Without a folder: everything in your home folder
   rivvet why <name> [folder]   where a package comes from, and who asked for it
+  rivvet fix [folder]          closes holes, and asks first. Without a folder: this one
   rivvet check [folder]        for CI: fails on \"act now\". Without a folder: this one
   rivvet update                gets the newest advisories
   rivvet watch                 stays on, and tells you when something new needs you now
@@ -23,10 +25,14 @@ rivvet tells you when a package you have becomes a risk, and what to do about it
   --all       also show what is only worth knowing
   --json      the full answer, for other programs
   --offline   use the advisories that are here, and never go online
+  --only <name>  with fix: only this package
+  --large     with fix: also steps that can change how something works
+  --yes       with fix: do not ask
   --notify    with watch: also show alerts on the desktop
   --version
 
-rivvet reads files. It never runs the code it looks at, and it never sends the names of your packages.";
+rivvet reads files. It never runs the code it looks at, and it never sends the names of your packages.
+With fix, the package manager of the project does the work, and asks its registry as it always does.";
 
 #[derive(Default)]
 struct Options {
@@ -35,6 +41,9 @@ struct Options {
     json: bool,
     offline: bool,
     notify: bool,
+    only: Option<String>,
+    large: bool,
+    yes: bool,
     /// For the rounds that `watch` starts.
     full: bool,
     news: bool,
@@ -42,12 +51,19 @@ struct Options {
 
 fn main() -> ExitCode {
     let mut options = Options::default();
-    for argument in std::env::args().skip(1) {
+    let mut arguments = std::env::args().skip(1);
+    while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--all" => options.all = true,
             "--json" => options.json = true,
             "--offline" => options.offline = true,
             "--notify" => options.notify = true,
+            "--large" => options.large = true,
+            "--yes" => options.yes = true,
+            "--only" => match arguments.next() {
+                Some(name) => options.only = Some(name),
+                None => return fail("Which package? For example: rivvet fix --only next"),
+            },
             "--full" => options.full = true,
             "--news" => options.news = true,
             "--help" | "-h" | "help" => return say(HELP),
@@ -62,7 +78,7 @@ fn main() -> ExitCode {
 fn run(options: &Options) -> Result<ExitCode, String> {
     let words: Vec<&str> = options.words.iter().map(String::as_str).collect();
     let (command, rest) = match words.split_first() {
-        Some((&word @ ("why" | "check" | "update" | "watch" | watch::ROUND), rest)) => (word, rest),
+        Some((&word @ ("why" | "check" | "fix" | "update" | "watch" | watch::ROUND), rest)) => (word, rest),
         _ => ("", words.as_slice()),
     };
     if command == "update" {
@@ -83,18 +99,27 @@ fn run(options: &Options) -> Result<ExitCode, String> {
         ("why", [name]) => (Some(*name), None),
         ("why", [name, folder]) => (Some(*name), Some(*folder)),
         ("why", _) => return Err("Which package? For example: rivvet why react".into()),
-        ("check", []) => (None, Some(".")),
+        ("check" | "fix", []) => (None, Some(".")),
         (_, []) => (None, None),
         (_, [folder]) => (None, Some(*folder)),
         _ => return Err("One folder at a time. Try rivvet --help".into()),
     };
+    let open = |folder: &str| {
+        let path = PathBuf::from(folder).canonicalize();
+        path.map_err(|error| format!("I cannot open {folder}: {error}"))
+    };
+    if let ("fix", Some(folder)) = (command, folder) {
+        let choices = fix::Choices {
+            only: options.only.as_deref(),
+            large: options.large,
+            yes: options.yes,
+            offline: options.offline,
+        };
+        let solved = fix::fix(&open(folder)?, &home, &choices)?;
+        return Ok(if solved { ExitCode::SUCCESS } else { ExitCode::FAILURE });
+    }
     let mut scan = match folder {
-        Some(folder) => {
-            let path = PathBuf::from(folder)
-                .canonicalize()
-                .map_err(|error| format!("I cannot open {folder}: {error}"))?;
-            scan::folder(&path)
-        }
+        Some(folder) => scan::folder(&open(folder)?),
         None => scan::computer(&home),
     };
     if let Some(name) = name {

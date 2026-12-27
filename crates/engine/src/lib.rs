@@ -5,6 +5,7 @@ pub mod advisory;
 pub mod check;
 pub mod graph;
 pub mod lock;
+pub mod manifest;
 pub mod severity;
 pub mod shown;
 pub mod version;

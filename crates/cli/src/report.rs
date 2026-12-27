@@ -3,7 +3,7 @@
 use crate::data::Data;
 use crate::scan::{Found, Scan};
 use rivvet_engine::advisory::Kind;
-use rivvet_engine::check::{self, Issue, Level, Update};
+use rivvet_engine::check::{self, Issue, Level, Place, Update};
 use rivvet_engine::severity::Severity;
 use rivvet_engine::shown::{self, Item, Shown};
 use rivvet_engine::{Ecosystem, Package};
@@ -34,6 +34,18 @@ impl Told {
         let package = self.about.split_once(' ').map_or("", |(_, package)| package);
         package.rsplit_once('@').map_or(package, |(name, _)| name)
     }
+}
+
+/// A package version in a lock file that somebody has to do something about.
+pub struct Hole<'a> {
+    pub package: &'a Package,
+    pub at: &'a Path,
+    pub way: &'a [String],
+    /// Those that give it the level.
+    pub ids: Vec<&'a str>,
+    pub harmful: bool,
+    pub updates: &'a [Update],
+    pub advice: String,
 }
 
 pub struct Alert {
@@ -92,6 +104,26 @@ impl<'a> Report<'a> {
 
     pub fn acts_now(&self) -> bool {
         self.findings.iter().any(|finding| finding.level == Level::ActNow)
+    }
+
+    pub fn holes(&self) -> Vec<Hole<'a>> {
+        let ours = |finding: &&Finding| {
+            finding.level != Level::KnowAboutIt && matches!(finding.found.place, Place::Shipped | Place::Dev)
+        };
+        let hole = |finding: &Finding<'a>| {
+            let (.., worst) = finding.issues[0];
+            let same = finding.issues.iter().filter(|(level, ..)| *level != Level::KnowAboutIt);
+            Hole {
+                package: &finding.found.package,
+                at: &finding.found.at,
+                way: &finding.found.way,
+                ids: same.flat_map(|(.., issue)| &issue.ids).map(String::as_str).collect(),
+                harmful: worst.kind == Kind::Harmful,
+                updates: finding.updates,
+                advice: advice(finding),
+            }
+        };
+        self.findings.iter().filter(ours).map(hole).collect()
     }
 
     /// One alert for each package that needs somebody now.
@@ -457,7 +489,7 @@ pub fn plain(text: &str) -> String {
         .collect()
 }
 
-fn short(home: &Path, path: &Path) -> String {
+pub fn short(home: &Path, path: &Path) -> String {
     match path.strip_prefix(home) {
         Ok(rest) if rest.as_os_str().is_empty() => "~".into(),
         Ok(rest) => format!("~/{}", rest.display()),
