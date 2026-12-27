@@ -2,6 +2,7 @@ mod data;
 mod eyes;
 mod fix;
 mod installed;
+mod mcp;
 mod progress;
 mod report;
 mod scan;
@@ -18,6 +19,7 @@ rivvet tells you when a package you have becomes a risk, and what to do about it
   rivvet why <name> [folder]   where a package comes from, and who asked for it
   rivvet fix [folder]          closes holes, and asks first. Without a folder: this one
   rivvet check [folder]        for CI: fails on \"act now\". Without a folder: this one
+  rivvet mcp                   answers agents that ask before they add a package
   rivvet update                gets the newest advisories
   rivvet watch                 stays on, and tells you when something new needs you now
   rivvet watch on|off|status   the same in the background, also after a restart
@@ -78,7 +80,7 @@ fn main() -> ExitCode {
 fn run(options: &Options) -> Result<ExitCode, String> {
     let words: Vec<&str> = options.words.iter().map(String::as_str).collect();
     let (command, rest) = match words.split_first() {
-        Some((&word @ ("why" | "check" | "fix" | "update" | "watch" | watch::ROUND), rest)) => (word, rest),
+        Some((&word @ ("why" | "check" | "fix" | "mcp" | "update" | "watch" | watch::ROUND), rest)) => (word, rest),
         _ => ("", words.as_slice()),
     };
     if command == "update" {
@@ -87,6 +89,7 @@ fn run(options: &Options) -> Result<ExitCode, String> {
     }
     let home = std::env::home_dir().ok_or("I cannot find your home folder")?;
     match (command, rest) {
+        ("mcp", _) => return mcp::serve(&home, options.offline).map(|()| ExitCode::SUCCESS),
         ("watch", []) => return watch::watch(&home, options).map(|()| ExitCode::SUCCESS),
         ("watch", ["on"]) => return service::on(&home).map(|()| ExitCode::SUCCESS),
         ("watch", ["off"]) => return service::off(&home).map(|()| ExitCode::SUCCESS),

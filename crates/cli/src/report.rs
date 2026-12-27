@@ -40,6 +40,7 @@ impl Told {
 pub struct Hole<'a> {
     pub package: &'a Package,
     pub at: &'a Path,
+    pub level: Level,
     pub way: &'a [String],
     /// Those that give it the level.
     pub ids: Vec<&'a str>,
@@ -116,6 +117,7 @@ impl<'a> Report<'a> {
             Hole {
                 package: &finding.found.package,
                 at: &finding.found.at,
+                level: finding.level,
                 way: &finding.found.way,
                 ids: same.flat_map(|(.., issue)| &issue.ids).map(String::as_str).collect(),
                 harmful: worst.kind == Kind::Harmful,

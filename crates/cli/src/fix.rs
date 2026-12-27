@@ -177,7 +177,7 @@ fn plan(hole: &Hole, large: bool) -> Result<Option<semver::Version>, String> {
 }
 
 /// Names come from a file that we do not trust, and one that starts with a dash would be an option.
-fn safe(name: &str) -> bool {
+pub fn safe(name: &str) -> bool {
     name.starts_with(|first: char| first.is_ascii_alphanumeric() || first == '@' || first == '_')
         && name
             .chars()

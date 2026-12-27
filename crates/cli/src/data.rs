@@ -153,8 +153,13 @@ fn state(folder: &Path) -> State {
     })
 }
 
-/// The advisories about the packages in the scan. Gets the lists first when there are none, or when they are a day old.
+/// The advisories about the packages in the scan.
 pub fn load(scan: &Scan, offline: bool) -> Result<Data, String> {
+    about(&scan.names(), offline)
+}
+
+/// The advisories about these packages. Gets the lists first when there are none, or when they are a day old.
+pub fn about(names: &HashSet<(Ecosystem, &str)>, offline: bool) -> Result<Data, String> {
     let folder = folder()?;
     let asked = state(&folder).asked;
     if asked == 0 || Ecosystem::ALL.iter().any(|one| !list(&folder, *one).exists()) {
@@ -171,7 +176,6 @@ pub fn load(scan: &Scan, offline: bool) -> Result<Data, String> {
     let wrong = |error: io::Error| format!("I cannot read the advisories: {error}. Try rivvet update");
     let used: HashSet<String> =
         serde_json::from_slice(&fs::read(folder.join("used.json")).map_err(wrong)?).unwrap_or_default();
-    let names = scan.names();
     let mut advisories: HashMap<(Ecosystem, String), Vec<Advisory>> = HashMap::new();
     for ecosystem in Ecosystem::ALL {
         let changes = changes(&folder, ecosystem)?;
